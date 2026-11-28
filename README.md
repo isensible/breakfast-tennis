@@ -9,10 +9,11 @@ Bookings are individual time slots: a court can have several in one session (for
 - `Code.gs` — server code (reads and writes the sheet, enforces the rules)
 - `Index.html` — the page
 - `appsscript.json` — project settings (London time zone, sign-in and access)
+- `extension/` — PollCap, the optional browser extension that reads the WhatsApp poll (see its README)
 
 ## Setup (about 10 minutes)
 
-1. Create a new Google Sheet (or open your existing tracker). The app adds five tabs, **Settings**, **Players**, **Bookings**, **Black marks** and **Sign-ups**, and never touches other tabs.
+1. Create a new Google Sheet (or open your existing tracker). The app adds six tabs, **Settings**, **Players**, **Bookings**, **Black marks**, **Sign-ups** and **Aliases**, and never touches other tabs.
 2. In the sheet: **Extensions → Apps Script**.
 3. Replace the contents of `Code.gs` with this `Code.gs`.
 4. Click **+ → HTML**, name it `Index` (exactly), and paste in `Index.html`.
@@ -37,6 +38,12 @@ The **Players** view lists everyone who books courts or plays on a booking. Each
 - **Booker**: tick for the people who book courts. Only bookers appear under "Booked by" in the booking form.
 - **Rename** and **Remove**: a player who is on a booking or has a black mark can't be removed; untick Booker instead.
 - Names must be unique; add an initial to tell two people apart.
+- **Aliases** ("aka"): other names a player signs up under, usually their name in an admin's phone contacts, such as "Bob Tennis".
+  - Each admin has their own, because contacts differ: your "Dave" may not be someone else's.
+  - The Players list shows each alias with whose it is, for example "aka Bob Tennis (you), Bobby (ann)".
+  - **Edit** a player to change *your* aliases for them, separated by `;`. Other admins' aliases are theirs to change, or edit the **Aliases** tab.
+  - An alias can't be another player's actual name. The Players search finds people by alias too.
+  - **Renaming** a player keeps their old name as an alias for everyone, so sign-up lists saved or pasted with the old name still match them.
 
 ### Players on a booking and booking status
 
@@ -49,15 +56,26 @@ The **Players** view lists everyone who books courts or plays on a booking. Each
 
 ### Sign-ups
 
-Players sign up for each session through a WhatsApp poll. Each session card has a **Sign-ups** section for working out how many courts to book:
+Players sign up for each session through the weekly WhatsApp poll, but some don't use the poll or WhatsApp. Each session card has a **Sign-ups** section with two lists:
 
-- Paste the names from the poll into the box, one per line. Numbering, bullets, WhatsApp chat prefixes ("[21/11/2026, 19:02] Ann: …") and "(you)" are tidied away; blank lines and repeated names are ignored. A single line of names separated by commas also works.
-- It shows how many signed up, the courts needed (players ÷ 4, rounded up: 13 players need 4 courts), how many courts are already booked, and a short verdict: "Book 1 more", "Just right" or "1 spare".
-- Names that aren't on the Players list are shown dashed with **+ Add**. They still count; add them if they'll be named on bookings.
+- **From the WhatsApp poll**: filled in by the PollCap extension (see `extension/README.md`), or paste the names from the poll, one per line. Each capture replaces this list, so re-capture as votes change during the week.
+- **Added by hand**: people who aren't on the poll. This list is kept when the poll list is replaced.
+- Both boxes tidy pasted text: numbering, bullets, WhatsApp chat prefixes ("[21/11/2026, 19:02] Ann: …"), "~" and "(you)" are removed; blank lines and repeated names are ignored. A single line of names separated by commas also works.
+- Everyone on either list counts once. The section shows how many signed up (and how many by hand), the courts needed (players ÷ 4, rounded up: 13 players need 4 courts), how many courts are booked, and a short verdict: "Book 1 more", "Just right" or "1 spare".
+- Names that match an alias are shown, counted and saved as that player's name, so "Bob Tennis" from the poll becomes "Bob S". In order, a name means:
+  1. the player with that name;
+  2. the player **you** gave that alias;
+  3. the player everyone else's aliases agree on.
+- If other admins' aliases point at different players and you have none for that name, it's flagged ("Dave?", and "1 to check" on the Sign-ups line) with a **Which?** picker. Pick the player, or someone else entirely.
+- Either way, **Match…** and **Which?** save the name as your alias for that player, so it's recognised for you from then on. The name in that session changes straight away, as an unsaved change until you tap **Save sign-ups**.
+- Names that aren't on the Players list are shown dashed. They still count. Either:
+  - **Match…**: pick the player they are. The name becomes your alias for them. Other admins see it too, until they have their own alias for that name.
+  - **+ Add**: add them as a new player, if they'll be named on bookings.
+- **Save sign-ups** keeps both lists with the session so the other admins see the same count. Names filled in by PollCap aren't saved until you tap it; **Undo changes** puts back what was saved. Saving with both boxes empty removes the session's sign-ups.
+- **Copy list** copies a numbered list ready to post in the WhatsApp group ("Breakfast Tennis Wed 2 Dec 06:30–08:00", the names, and the number of players). If the copy doesn't work in your browser, the list appears in a box below to select and copy.
+- Sign-ups work for sessions whose bookings haven't opened yet.
 
 The screens keep text short; this README has the detail.
-- **Save sign-ups** keeps the list with the session so the other admins see the same count. Saving an empty box removes it.
-- Sign-ups work for sessions whose bookings haven't opened yet.
 
 ### Black marks and bans
 
@@ -125,6 +143,26 @@ The message under the title names the Google account the app is running as, and 
 
 After editing, use **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The URL stays the same.
 
+### Versions
+
+The app's version is shown at the bottom of the page. Anyone with the page open when a new version is deployed sees "A new version of the app is available" with a **Reload** link within 30 seconds, so admins don't keep working on old code.
+
+To release:
+
+1. **App:** raise `APP_VERSION` at the top of `Code.gs` (1.1.0 → 1.2.0 for a feature, 1.1.1 for a fix), then deploy a new version as above. Without the bump, open pages won't know there's anything new.
+2. **PollCap:** raise `"version"` in `extension/manifest.json` **and** `EXTENSION_VERSION` in `Code.gs` to the same number, then deploy the app.
+   - The app tells anyone who opens it from an older PollCap to update.
+   - PollCap's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
+3. Commit both to GitHub, so the repo matches what's deployed.
+
+### Upgrading to 1.3.0 (aliases per admin)
+
+A new **Aliases** tab is added the first time the new version runs. If you used 1.2, its aliases (in a fifth **Players** column) are moved to the new tab as aliases for everyone, and that column is cleared.
+
+### Upgrading to separate poll and hand-added sign-ups
+
+The **Sign-ups** tab gains a sixth column, **Poll names**, which is added the first time the new version runs. Names already saved stay in **Names** and show under **Added by hand**. After your first capture from the poll, anyone on both lists is counted once; clear them from **Added by hand** whenever you like.
+
 ### Earlier versions
 
 The app no longer uses an **Attendance** tab. If your sheet has one from an earlier version, it's left alone; delete it whenever you like.
@@ -159,7 +197,9 @@ If anything looks wrong, the copy from step 1 has everything as it was.
 - **Booker** and **Players** hold player IDs (players separated by commas). On a row you add by hand you can leave them blank and type names under **Booker name** / **Player names** instead; they're matched to the Players list.
 - Leave **ID** blank on rows you add; the app fills it in.
 
-**Sign-ups**: Date | Names | Count | Updated | Updated by. Names are one per line; Count is filled in by the app.
+**Aliases**: Alias | Player | Player name | Added by | Updated. One row per admin per alias. **Player** is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. **Added by** is the admin's email; leave it blank for an alias that applies to everyone.
+
+**Sign-ups**: Date | Names | Count | Updated | Updated by | Poll names. **Names** are the people added by hand and **Poll names** those from the WhatsApp poll, one per line in each. Count (everyone on either list, once) is filled in by the app.
 
 **Black marks**: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note | Player name | Updated | Updated by. Player is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. Reason is `No-show`, `Late`, `System fault` or `Other`; Status is `Active`, `Disputed` or `Cleared`.
 

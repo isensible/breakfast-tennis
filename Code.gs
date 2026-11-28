@@ -4,12 +4,17 @@
  * Tabs in the spreadsheet this script is bound to (created automatically; other tabs are never touched):
  *   Settings:   book-ahead days, courts, booking lengths, start step, confirm hours, ban rule, session times
  *   Players:    ID | Name | Booker | Free to book from   — everyone who books or plays on a booking
+ *   Aliases:    Alias | Player | Player name | Added by | Updated   — other names players sign up under,
+ *               e.g. as saved in an admin's phone contacts ("Bob Tennis"). Each admin has their own; a
+ *               sign-up name is matched to your alias first, then to everyone's if they all agree.
  *   Bookings:   Date | Court | Start | Finish | Minutes | Status | Booker | Players |
  *               Booker name | Player names | Updated | Updated by | ID
  *               ("Players" here means the people named on the booking besides the booker.)
  *   Black marks: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note |
  *               Player name | Updated | Updated by
- *   Sign-ups:   Date | Names | Count | Updated | Updated by   — names pasted from the WhatsApp poll, one per line
+ *   Sign-ups:   Date | Names | Count | Updated | Updated by | Poll names
+ *               Poll names come from the WhatsApp poll (replaced each time it's captured); Names are
+ *               people added by hand, e.g. those who don't use the poll. Count is everyone on either, once.
  *
  * Bookings and black marks refer to players by ID; the name columns are only there to make
  * the sheet readable, and are refreshed whenever a player is renamed.
@@ -33,6 +38,12 @@
  * replaces the worked-out ban for that player, whether longer, shorter or already over.
  */
 
+// Versions. Bump APP_VERSION with every new deployment: open pages compare it with the version they
+// loaded and offer a reload. EXTENSION_VERSION is the latest PollCap (its manifest.json "version"):
+// the app tells anyone opening it from an older PollCap to update.
+const APP_VERSION = '1.3.1';
+const EXTENSION_VERSION = '1.1.0';
+
 const LOOKBACK_DAYS = 56;     // how far back the page loads bookings
 const CLEARED_DAYS = 365;     // how far back cleared black marks are loaded (active ones always are)
 const SETTINGS = 'Settings';
@@ -41,12 +52,14 @@ const PLAYERS = 'Players';
 const OLD_BOOKERS = 'Bookers';
 const MARKS = 'Black marks';
 const SIGNUPS = 'Sign-ups';
-const SIGNUPS_HEADER = ['Date', 'Names', 'Count', 'Updated', 'Updated by'];
+const SIGNUPS_HEADER = ['Date', 'Names', 'Count', 'Updated', 'Updated by', 'Poll names'];
 const BOOKINGS_HEADER = ['Date', 'Court', 'Start', 'Finish', 'Minutes', 'Status', 'Booker', 'Players',
   'Booker name', 'Player names', 'Updated', 'Updated by', 'ID'];
 const COL = { date: 0, court: 1, start: 2, finish: 3, minutes: 4, status: 5, booker: 6, opponents: 7,
   bookerName: 8, opponentNames: 9, updated: 10, by: 11, id: 12 };
 const PLAYERS_HEADER = ['ID', 'Name', 'Booker', 'Free to book from'];
+const ALIASES = 'Aliases';
+const ALIASES_HEADER = ['Alias', 'Player', 'Player name', 'Added by', 'Updated'];
 const MARKS_HEADER = ['ID', 'Date', 'Player', 'Reason', 'Session', 'Booking', 'Note', 'Status', 'Status note',
   'Player name', 'Updated', 'Updated by'];
 const MCOL = { id: 0, date: 1, player: 2, reason: 3, session: 4, booking: 5, note: 6, status: 7, statusNote: 8,
@@ -85,6 +98,8 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 function doGet() {
   const page = HtmlService.createTemplateFromFile('Index');
   page.viewer = userEmail_(); // shown when loading fails, so access problems are easy to diagnose
+  page.version = APP_VERSION;
+  page.appUrl = ScriptApp.getService().getUrl();
   return page.evaluate()
     .setTitle('Breakfast Tennis Courts')
     .setFaviconUrl('https://raw.githubusercontent.com/isensible/breakfast-tennis/main/favicon.png')
@@ -96,7 +111,8 @@ function setup() {
   settingsSheet_();
   ensureSchema_();
   sheet_(MARKS, MARKS_HEADER);
-  sheet_(SIGNUPS, SIGNUPS_HEADER);
+  signupsSheet_();
+  aliasesSheet_();
 }
 
 // ---------- API called from the page ----------
@@ -111,10 +127,14 @@ function getData() {
   const since = addDays_(today, -LOOKBACK_DAYS);
   const clearedSince = addDays_(today, -CLEARED_DAYS);
   return {
+    version: APP_VERSION,
+    extensionVersion: EXTENSION_VERSION,
     today: today,
     now: Date.now(),
     config: config,
+    me: userEmail_().toLowerCase(),
     players: players.map(p => ({ id: p.id, name: p.name, booker: p.booker, bannedUntil: p.bannedUntil })),
+    aliases: readAliases_(players).map(a => ({ alias: a.alias, playerId: a.playerId, by: a.by })),
     bookings: all.filter(b => b.date >= since),
     marks: marks.filter(m => m.status !== MARK_CLEARED || m.date >= clearedSince),
     standing: standing_(marks, players, config, today),
@@ -155,7 +175,9 @@ function saveMark(m) {
 }
 
 /**
- * Save the names pasted from a session's WhatsApp poll. p = { date, text }. Empty text removes the list.
+ * Save a session's sign-ups. p = { date, text, pollText }: text is the names added by hand, pollText the
+ * names from the WhatsApp poll. Leave pollText out to keep the poll names already saved.
+ * Both lists empty removes the row.
  */
 function saveSignups(p) {
   return withLock_(() => {
@@ -163,27 +185,45 @@ function saveSignups(p) {
     const date = String(p.date || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Invalid date.');
     if (!config.sessions.some(s => s.dow === dow_(date))) throw new Error('There is no Breakfast Tennis session on that day.');
-    const names = parseNames_(String(p.text || '').slice(0, 10000));
-    const sh = sheet_(SIGNUPS, SIGNUPS_HEADER);
+    const manual = parseNames_(String(p.text || '').slice(0, 10000));
+    const sh = signupsSheet_();
     const n = sh.getLastRow() - 1;
     let row = 0;
     if (n > 0) sh.getRange(2, 1, n, 1).getDisplayValues().forEach((r, i) => { if (!row && normDate_(r[0]) === date) row = i + 2; });
-    if (!names.length) { if (row) sh.deleteRow(row); return; }
-    const values = [date, names.join('\n'), names.length, new Date(), userEmail_()];
+    const poll = p.pollText == null
+      ? (row ? parseNames_(sh.getRange(row, 6).getDisplayValue()) : [])
+      : parseNames_(String(p.pollText).slice(0, 10000));
+    const count = mergeNames_(poll, manual).length;
+    if (!count) { if (row) sh.deleteRow(row); return; }
+    const values = [date, manual.join('\n'), count, new Date(), userEmail_(), poll.join('\n')];
     if (row) sh.getRange(row, 1, 1, values.length).setValues([values]);
     else sh.appendRow(values);
   });
 }
 
-function readSignups_() {
+function signupsSheet_() {
   const sh = sheet_(SIGNUPS, SIGNUPS_HEADER);
+  // Sign-ups tabs made before poll names were kept separately get the extra heading.
+  if (!String(sh.getRange(1, 6).getDisplayValue()).trim()) sh.getRange(1, 6).setValue('Poll names').setFontWeight('bold');
+  return sh;
+}
+
+function readSignups_() {
+  const sh = signupsSheet_();
   const n = sh.getLastRow() - 1;
   if (n < 1) return [];
   const out = [];
-  sh.getRange(2, 1, n, 2).getDisplayValues().forEach(r => {
+  sh.getRange(2, 1, n, 6).getDisplayValues().forEach(r => {
     const date = normDate_(r[0]);
-    if (date) out.push({ date: date, names: parseNames_(r[1]) });
+    if (date) out.push({ date: date, names: parseNames_(r[1]), poll: parseNames_(r[5]) });
   });
+  return out;
+}
+
+/** Both lists as one, each name once (ignoring case), poll names first. */
+function mergeNames_(a, b) {
+  const seen = {}, out = [];
+  a.concat(b).forEach(x => { const k = x.toLowerCase(); if (!seen[k]) { seen[k] = true; out.push(x); } });
   return out;
 }
 
@@ -305,7 +345,10 @@ function addPlayer(p) {
   });
 }
 
-/** p = { id, name?, booker? } — rename and/or change the Booker tick. */
+/**
+ * p = { id, name?, booker?, bannedUntil?, aliases? }: rename, change the Booker tick or ban date, or
+ * replace the aliases *you* have given this player (a list, or text separated by ";").
+ */
 function updatePlayer(p) {
   return withLock_(() => {
     const players = readPlayers_();
@@ -316,9 +359,13 @@ function updatePlayer(p) {
       const name = cleanName_(p.name);
       if (name !== player.name) {
         checkNewName_(name, players, player.id);
+        const oldName = player.name;
         sh.getRange(player.row, 2).setValue(name);
         player.name = name;
         refreshNames_(players);
+        // Keep the old name as an alias for everyone, so lists saved or pasted with it still match.
+        const old = checkAlias_(oldName, player, players);
+        if (old) putAlias_(old, player, '', players);
       }
     }
     if (p.booker != null) sh.getRange(player.row, 3).setValue(p.booker ? 'Yes' : '');
@@ -327,7 +374,94 @@ function updatePlayer(p) {
       if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new Error('Enter the date the player is free to book again.');
       sh.getRange(player.row, 4).setValue(until);
     }
+    if (p.aliases != null) {
+      const me = userEmail_().toLowerCase();
+      const wanted = splitAliases_([].concat(p.aliases).join(';')).map(a => checkAlias_(a, player, players)).filter(Boolean);
+      const keys = wanted.map(a => a.toLowerCase());
+      const ash = aliasesSheet_();
+      // Remove your aliases for this player that aren't in the new list (bottom up, so rows don't shift).
+      readAliases_(players).filter(a => a.by === me && a.playerId === player.id && keys.indexOf(a.alias.toLowerCase()) === -1)
+        .map(a => a.row).sort((x, y) => y - x).forEach(r => ash.deleteRow(r));
+      wanted.forEach(a => putAlias_(a, player, me, players));
+    }
   });
+}
+
+/**
+ * Record that, for you, a name means this player. p = { alias, playerId }. Each admin has at most one
+ * player per alias, so this replaces your earlier choice for that name.
+ */
+function saveAlias(p) {
+  return withLock_(() => {
+    const players = readPlayers_();
+    const player = players.filter(x => x.id === String(p.playerId))[0];
+    if (!player) throw new Error('That player was removed by someone else.');
+    const alias = checkAlias_(p.alias, player, players);
+    if (alias) putAlias_(alias, player, userEmail_().toLowerCase(), players);
+  });
+}
+
+// ---------- aliases ----------
+// Aliases tab: Alias | Player | Player name | Added by | Updated. One row per admin per alias: an alias
+// is what a player shows up as for that admin (usually their name in that admin's phone contacts).
+// A row with no "Added by" (typed into the sheet by hand) counts for everyone.
+
+function aliasesSheet_() {
+  const sh = sheet_(ALIASES, ALIASES_HEADER);
+  // Version 1.2 kept aliases in a fifth Players column; move any there to this tab, for everyone.
+  const psh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PLAYERS);
+  if (psh && String(psh.getRange(1, 5).getDisplayValue()).trim() === 'Aliases') {
+    const n = psh.getLastRow() - 1;
+    const rows = [];
+    if (n > 0) psh.getRange(2, 1, n, 5).getDisplayValues().forEach(r => {
+      splitAliases_(r[4]).forEach(a => { if (String(r[0]).trim()) rows.push([a, String(r[0]).trim().toUpperCase(), cleanName_(r[1]), '', new Date()]); });
+    });
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, ALIASES_HEADER.length).setValues(rows);
+    psh.getRange(1, 5, Math.max(n + 1, 1), 1).clearContent();
+  }
+  return sh;
+}
+
+/** All aliases: { alias, playerId, by (lower-case email, or '' for everyone), row }. Rows naming no known player are skipped. */
+function readAliases_(players) {
+  const sh = aliasesSheet_();
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  const byId = indexBy_(players, 'id');
+  const byName = {};
+  players.forEach(p => { byName[p.name.toLowerCase()] = p.id; });
+  const out = [];
+  sh.getRange(2, 1, n, 4).getDisplayValues().forEach((r, i) => {
+    const alias = cleanName_(r[0]).replace(/^~\s*/, '');
+    let pid = String(r[1]).trim().toUpperCase();
+    if (!byId[pid]) pid = byName[cleanName_(r[2]).toLowerCase()] || '';
+    if (alias && pid) out.push({ alias: alias, playerId: pid, by: String(r[3]).trim().toLowerCase(), row: i + 2 });
+  });
+  return out;
+}
+
+/** Set your alias: replaces the row you already have for that name, or adds one. */
+function putAlias_(alias, player, me, players) {
+  const sh = aliasesSheet_();
+  const k = alias.toLowerCase();
+  const mine = readAliases_(players).filter(a => a.by === me && a.alias.toLowerCase() === k)[0];
+  const values = [alias, player.id, player.name, me, new Date()];
+  if (mine) sh.getRange(mine.row, 1, 1, values.length).setValues([values]);
+  else sh.appendRow(values);
+}
+
+function splitAliases_(text) { return String(text || '').split(/\s*[;\n]\s*/).map(cleanName_).filter(Boolean); }
+
+/** A cleaned alias, or '' if it's just the player's own name. Refuses another player's actual name, which would always win. */
+function checkAlias_(alias, player, players) {
+  const a = cleanName_(alias).replace(/^~\s*/, '');
+  const k = a.toLowerCase();
+  if (!a || k === player.name.toLowerCase()) return '';
+  if (a.length > 60) throw new Error('Keep aliases under 60 characters.');
+  if (players.some(x => x.id !== player.id && x.name.toLowerCase() === k)) {
+    throw new Error('"' + a + '" is already a player’s name, so it can’t be an alias of ' + player.name + '.');
+  }
+  return a;
 }
 
 function removePlayer(id) {
@@ -343,6 +477,8 @@ function removePlayer(id) {
     if (parts.length) {
       throw new Error(player.name + ' has ' + parts.join(' and ') + ', so can’t be removed. Untick Booker if they no longer book courts.');
     }
+    const ash = aliasesSheet_();
+    readAliases_(players).filter(a => a.playerId === player.id).map(a => a.row).sort((x, y) => y - x).forEach(r => ash.deleteRow(r));
     playersSheet_().deleteRow(player.row);
   });
 }
@@ -410,6 +546,12 @@ function refreshNames_(players) {
   if (nm > 0) {
     const ids = m.getRange(2, MCOL.player + 1, nm, 1).getDisplayValues();
     m.getRange(2, MCOL.name + 1, nm, 1).setValues(ids.map(r => [nameOf_(byId, String(r[0]).trim())]));
+  }
+  const a = aliasesSheet_();
+  const na = a.getLastRow() - 1;
+  if (na > 0) {
+    const ids = a.getRange(2, 2, na, 2).getDisplayValues();
+    a.getRange(2, 3, na, 1).setValues(ids.map(r => [byId[String(r[0]).trim()] ? byId[String(r[0]).trim()].name : r[1]]));
   }
 }
 
