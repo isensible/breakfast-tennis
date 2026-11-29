@@ -78,7 +78,7 @@ Players sign up for each session through the weekly WhatsApp poll, but some don'
   - **Clear** (beside the box's label) empties it, ready for a fresh paste. It's an unsaved change like any other, so **Undo changes** brings the names back.
   - A long list may need a second screenshot: paste its text into the same box, below the first. Names repeated across the two are counted once.
   - If the text covers several days including this session's, only this session's day is kept, and the app says what it left out. Text headed only with another day is pasted whole, with a note to check you're in the right session.
-  - Your own vote shows as **You**. Use **Match…** to pick yourself once and it's recognised for you from then on.
+  - Your own vote shows as **You**, which means a different person for each admin. Pick yourself under **Who are you?** once and it's recognised for you from then on. Until then, the list can't be saved or copied, so "You" never reaches the sheet or the group. "You" and "Me" can't be player names either.
 - **Copy list** copies a numbered list ready to post in the WhatsApp group ("Breakfast Tennis Wed 2 Dec 06:30–08:00", the names, and the number of players). If the copy doesn't work in your browser, the list appears in a box below to select and copy. If there are unsaved changes, the button reads **Save and copy list** and saves them first, so the list you post is the one the other admins see.
 - Sign-ups work for sessions whose bookings haven't opened yet.
 
@@ -93,6 +93,7 @@ Black marks are given by the club, for a no-show, being a few minutes late, or s
 - **Status:** **Active**, **Disputed** (you're asking the club managers to clear it) or **Cleared**, with a status note such as "Emailed the club manager on 21 Nov".
 - **Worked-out bans (a guide):** the app applies the club's usual rule to Active and Disputed marks: 3 within 90 days means a 30-day court and lesson ban. It starts the day after the third mark, because the club's system runs overnight, and lasts 30 days: a third mark on Wed 18 Nov means banned from Thu 19 Nov to Fri 18 Dec, free to book again on Sat 19 Dec. A mark added today shows its ban as starting tomorrow. The marks that led to a ban are used up and labelled **Led to ban**. The 3, 90 and 30 are Settings rows; set **Black marks for a ban** to `0` to turn the calculation off.
 - **The club's ban date:** open a player with **Edit** and set **Free to book from** to the date the club says they can book again. It replaces the worked-out ban for that player, whether it's longer, shorter or already over. Leave it empty to use the worked-out date.
+- **Mark as banned:** for a ban the club has given, with or without black marks recorded here. Pick the player, choose **No end date yet** or the date they're **free to book from**, and add a note if you like (such as "Club email, 28 Nov"). It replaces any ban worked out from marks. Use **Change** beside them under **Banned** to set an end date when you hear one, or **Lift ban**.
 - **Banned now** and **One mark from a ban** at the top of the Black marks panel show who is banned and until when, and whose marks to try to get cleared first, with the date their oldest counting mark drops off.
 - The mark form shows what the usual rule would make of a mark before you save, for example "By the usual rule, this means a ban for Chris Wood from Sun 22 Nov to Mon 21 Dec, free to book again Tue 22 Dec".
 - **Bookings:** anyone can be recorded as a booker or player, banned or not. The booking form just notes "Ann Lee has a ban recorded on this date (free to book from 14 Dec)" for information.
@@ -162,6 +163,10 @@ To release:
    - PollCap's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
 3. Commit both to GitHub, so the repo matches what's deployed.
 
+### Upgrading to 1.5.0 (club bans without an end date)
+
+The **Players** tab gains a fifth column, **Ban note**, added the first time the new version runs.
+
 ### Upgrading to 1.3.0 (aliases per admin)
 
 A new **Aliases** tab is added the first time the new version runs. If you used 1.2, its aliases (in a fifth **Players** column) are moved to the new tab as aliases for everyone, and that column is cleared.
@@ -194,7 +199,7 @@ If anything looks wrong, the copy from step 1 has everything as it was.
 
 ## Editing the sheet by hand
 
-**Players**: ID | Name | Booker | Free to book from. Leave ID blank on rows you add; the app fills it in. Put `Yes` under Booker for bookers. **Free to book from** is the date the club says a banned player can book again, as `yyyy-mm-dd`; it replaces the worked-out ban. (Earlier versions called this column "Banned until" or "Ban ends"; it's renamed on first load.)
+**Players**: ID | Name | Booker | Free to book from | Ban note. **Free to book from** is a date, or `Banned` for a club ban with no end date yet. Leave ID blank on rows you add; the app fills it in. Put `Yes` under Booker for bookers. **Free to book from** is the date the club says a banned player can book again, as `yyyy-mm-dd`; it replaces the worked-out ban. (Earlier versions called this column "Banned until" or "Ban ends"; it's renamed on first load.)
 
 **Bookings**: Date | Court | Start | Finish | Minutes | Status | Booker | Players | Booker name | Player names | Updated | Updated by | ID
 

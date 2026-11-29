@@ -3,7 +3,8 @@
  *
  * Tabs in the spreadsheet this script is bound to (created automatically; other tabs are never touched):
  *   Settings:   book-ahead days, courts, booking lengths, start step, confirm hours, ban rule, session times
- *   Players:    ID | Name | Booker | Free to book from   — everyone who books or plays on a booking
+ *   Players:    ID | Name | Booker | Free to book from | Ban note   — everyone who books or plays on a booking.
+ *               Free to book from is the club's ban: a date, or "Banned" for a ban with no end date yet.
  *   Aliases:    Alias | Player | Player name | Added by | Updated   — other names players sign up under,
  *               e.g. as saved in an admin's phone contacts ("Bob Tennis"). Each admin has their own; a
  *               sign-up name is matched to your alias first, then to everyone's if they all agree.
@@ -35,13 +36,14 @@
  * it starts (a third mark on 18 Nov: banned 19 Nov to 18 Dec, free to book from 19 Dec). The marks that
  * led to it are used up. Setting "Black marks for a ban" to 0 turns the calculation off.
  * A player's "Free to book from" date on the Players tab is the club's actual ban: when it's set it
- * replaces the worked-out ban for that player, whether longer, shorter or already over.
+ * replaces the worked-out ban for that player, whether longer, shorter or already over. "Banned" there
+ * (set with "Mark as banned") is a ban the club has given with no end date yet, black marks or not.
  */
 
 // Versions. Bump APP_VERSION with every new deployment: open pages compare it with the version they
 // loaded and offer a reload. EXTENSION_VERSION is the latest PollCap (its manifest.json "version"):
 // the app tells anyone opening it from an older PollCap to update.
-const APP_VERSION = '1.4.5';
+const APP_VERSION = '1.5.0';
 const EXTENSION_VERSION = '1.1.0';
 
 const LOOKBACK_DAYS = 56;     // how far back the page loads bookings
@@ -57,7 +59,7 @@ const BOOKINGS_HEADER = ['Date', 'Court', 'Start', 'Finish', 'Minutes', 'Status'
   'Booker name', 'Player names', 'Updated', 'Updated by', 'ID'];
 const COL = { date: 0, court: 1, start: 2, finish: 3, minutes: 4, status: 5, booker: 6, opponents: 7,
   bookerName: 8, opponentNames: 9, updated: 10, by: 11, id: 12 };
-const PLAYERS_HEADER = ['ID', 'Name', 'Booker', 'Free to book from'];
+const PLAYERS_HEADER = ['ID', 'Name', 'Booker', 'Free to book from', 'Ban note'];
 const ALIASES = 'Aliases';
 const ALIASES_HEADER = ['Alias', 'Player', 'Player name', 'Added by', 'Updated'];
 const MARKS_HEADER = ['ID', 'Date', 'Player', 'Reason', 'Session', 'Booking', 'Note', 'Status', 'Status note',
@@ -133,7 +135,7 @@ function getData() {
     now: Date.now(),
     config: config,
     me: userEmail_().toLowerCase(),
-    players: players.map(p => ({ id: p.id, name: p.name, booker: p.booker, bannedUntil: p.bannedUntil })),
+    players: players.map(p => ({ id: p.id, name: p.name, booker: p.booker, bannedUntil: p.bannedUntil, bannedOpen: p.bannedOpen, banNote: p.banNote })),
     aliases: readAliases_(players).map(a => ({ alias: a.alias, playerId: a.playerId, by: a.by })),
     bookings: all.filter(b => b.date >= since),
     marks: marks.filter(m => m.status !== MARK_CLEARED || m.date >= clearedSince),
@@ -193,6 +195,8 @@ function saveSignups(p) {
     const poll = p.pollText == null
       ? (row ? parseNames_(sh.getRange(row, 6).getDisplayValue()) : [])
       : parseNames_(String(p.pollText).slice(0, 10000));
+    // "You" is whoever captured the poll, a different person for each admin: it must be resolved first.
+    if (poll.concat(manual).some(x => /^you$/i.test(x))) throw new Error('Pick who “You” is before saving: on the sign-ups, choose yourself under You.');
     const count = mergeNames_(poll, manual).length;
     if (!count) { if (row) sh.deleteRow(row); return; }
     const values = [date, manual.join('\n'), count, new Date(), userEmail_(), poll.join('\n')];
@@ -346,8 +350,9 @@ function addPlayer(p) {
 }
 
 /**
- * p = { id, name?, booker?, bannedUntil?, aliases? }: rename, change the Booker tick or ban date, or
- * replace the aliases *you* have given this player (a list, or text separated by ";").
+ * p = { id, name?, booker?, bannedUntil?, banNote?, aliases? }: rename, change the Booker tick, set the
+ * club's ban (bannedUntil: the date they can book again, 'open' for no end date yet, '' for none),
+ * or replace the aliases *you* have given this player (a list, or text separated by ";").
  */
 function updatePlayer(p) {
   return withLock_(() => {
@@ -371,9 +376,11 @@ function updatePlayer(p) {
     if (p.booker != null) sh.getRange(player.row, 3).setValue(p.booker ? 'Yes' : '');
     if (p.bannedUntil != null) {
       const until = String(p.bannedUntil || '');
-      if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new Error('Enter the date the player is free to book again.');
-      sh.getRange(player.row, 4).setValue(until);
+      if (until && until !== 'open' && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new Error('Enter the date the player is free to book again.');
+      sh.getRange(player.row, 4).setValue(until === 'open' ? 'Banned' : until);
+      if (!until) sh.getRange(player.row, 5).setValue('');   // lifting the ban clears its note
     }
+    if (p.banNote != null) sh.getRange(player.row, 5).setValue(cleanName_(p.banNote).slice(0, 200));
     if (p.aliases != null) {
       const me = userEmail_().toLowerCase();
       const wanted = splitAliases_([].concat(p.aliases).join(';')).map(a => checkAlias_(a, player, players)).filter(Boolean);
@@ -490,6 +497,8 @@ function playersSheet_() {
   // Players tabs made before bans existed (or with an earlier heading) get "Free to book from".
   const h = String(sh.getRange(1, 4).getDisplayValue()).trim();
   if (!h || h === 'Banned until' || h === 'Ban ends') sh.getRange(1, 4).setValue('Free to book from').setFontWeight('bold');
+  // (A sheet from 1.2 has "Aliases" here until they're moved to the Aliases tab; leave that alone.)
+  if (!String(sh.getRange(1, 5).getDisplayValue()).trim()) sh.getRange(1, 5).setValue('Ban note').setFontWeight('bold');
   return sh;
 }
 
@@ -498,7 +507,8 @@ function readPlayers_() {
   const sh = playersSheet_();
   const n = sh.getLastRow() - 1;
   if (n < 1) return [];
-  const rows = sh.getRange(2, 1, n, 4).getDisplayValues();
+  const rows = sh.getRange(2, 1, n, 5).getDisplayValues();
+  const notes = String(sh.getRange(1, 5).getDisplayValue()).trim() === 'Ban note';
   const out = [];
   let next = 0;
   rows.forEach(r => { const m = String(r[0]).match(/^P(\d+)$/i); if (m) next = Math.max(next, Number(m[1])); });
@@ -507,7 +517,10 @@ function readPlayers_() {
     if (!name) return;
     let id = String(r[0]).trim().toUpperCase();
     if (!id) { id = playerId_(++next); sh.getRange(i + 2, 1).setValue(id); }
-    out.push({ id: id, name: name, booker: isYes_(r[2]), bannedUntil: normDate_(r[3]), row: i + 2 });
+    const until = normDate_(r[3]);
+    out.push({ id: id, name: name, booker: isYes_(r[2]), bannedUntil: until,
+      bannedOpen: !until && /^(banned|yes|y|indefinite)/i.test(String(r[3]).trim()),
+      banNote: notes ? String(r[4]).trim() : '', row: i + 2 });
   });
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -526,6 +539,7 @@ function createPlayer_(name, booker) {
 
 function checkNewName_(name, players, selfId) {
   if (!name) throw new Error('Enter a name.');
+  if (/^(you|me)$/i.test(name)) throw new Error('Use their real name: "' + name + '" means whoever is using the app.');
   if (name.length > 40) throw new Error('Keep names under 40 characters.');
   const clash = players.filter(x => x.id !== selfId && x.name.toLowerCase() === name.toLowerCase())[0];
   if (clash) throw new Error(name + ' is already on the Players list (' + clash.id + '). Add an initial to tell them apart.');
@@ -676,7 +690,7 @@ function standing_(marks, players, config, today) {
   marks.forEach(m => { if (m.status !== MARK_CLEARED) (byPlayer[m.playerId] = byPlayer[m.playerId] || []).push(m); });
   players.forEach(p => {
     const list = (byPlayer[p.id] || []).slice().sort((a, b) => a.date.localeCompare(b.date));
-    if (!list.length && !p.bannedUntil) return;
+    if (!list.length && !p.bannedUntil && !p.bannedOpen) return;
     const calculated = [];
     let pending = [];
     list.forEach(m => {
@@ -688,7 +702,8 @@ function standing_(marks, players, config, today) {
         pending = [];
       }
     });
-    const bans = p.bannedUntil ? [{ from: '', to: addDays_(p.bannedUntil, -1), freeFrom: p.bannedUntil, source: 'manual' }] : calculated;
+    const bans = p.bannedOpen ? [{ from: '', to: '9999-12-31', freeFrom: '', source: 'manual', open: true, note: p.banNote }]
+      : p.bannedUntil ? [{ from: '', to: addDays_(p.bannedUntil, -1), freeFrom: p.bannedUntil, source: 'manual', note: p.banNote }] : calculated;
     const current = bans.filter(b => b.to >= today).sort((a, b) => b.to.localeCompare(a.to))[0] || null;
     // Marks still counting towards the next ban (not used up and within the period up to today).
     const counting = pending.filter(x => daysBetween_(x.date, today) < rule.periodDays);
@@ -696,7 +711,7 @@ function standing_(marks, players, config, today) {
     out[p.id] = {
       calculated: calculated,
       bans: bans,
-      banned: current ? { from: current.from, to: current.to, freeFrom: current.freeFrom, source: current.source } : null,
+      banned: current ? { from: current.from, to: current.to, freeFrom: current.freeFrom, source: current.source, open: !!current.open, note: current.note || '' } : null,
       counting: counting.map(x => x.id),
       nextDropOff: nextDropOff,
       atRisk: !current && rule.marks > 1 && counting.length >= rule.marks - 1,
