@@ -79,7 +79,7 @@ Players sign up for each session through the weekly WhatsApp poll, but some don'
   - A long list may need a second screenshot: paste its text into the same box, below the first. Names repeated across the two are counted once.
   - If the text covers several days including this session's, only this session's day is kept, and the app says what it left out. Text headed only with another day is pasted whole, with a note to check you're in the right session.
   - Your own vote shows as **You**. Use **Match…** to pick yourself once and it's recognised for you from then on.
-- **Copy list** copies a numbered list ready to post in the WhatsApp group ("Breakfast Tennis Wed 2 Dec 06:30–08:00", the names, and the number of players). If the copy doesn't work in your browser, the list appears in a box below to select and copy.
+- **Copy list** copies a numbered list ready to post in the WhatsApp group ("Breakfast Tennis Wed 2 Dec 06:30–08:00", the names, and the number of players). If the copy doesn't work in your browser, the list appears in a box below to select and copy. If there are unsaved changes, the button reads **Save and copy list** and saves them first, so the list you post is the one the other admins see.
 - Sign-ups work for sessions whose bookings haven't opened yet.
 
 The screens keep text short; this README has the detail.

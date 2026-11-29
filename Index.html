@@ -865,14 +865,27 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       names.map(function (n, i) { return (i + 1) + ". " + n; }).join("\n") +
       (names.length ? "\n" : "") + "(" + plural(names.length, "player") + ")";
   }
-  function copyToClipboard(text, fallbackEl) {
+  // extra: added to the message, e.g. " and saved".
+  function copyToClipboard(text, fallbackEl, extra) {
+    extra = extra || "";
     function manual() {
       if (fallbackEl) { fallbackEl.focus(); fallbackEl.select(); }
-      try { if (document.execCommand("copy")) { toast("List copied"); return; } } catch (e) {}
-      toast("Select the list and copy it");
+      try { if (document.execCommand("copy")) { toast("List copied" + extra); return; } } catch (e) {}
+      toast("Select the list and copy it" + (extra ? " (it’s" + extra + ")" : ""), 5000);
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast("List copied"); }, manual);
-    else manual();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast("List copied" + extra); }, manual);
+      else manual();
+    } catch (e) { manual(); }
+  }
+  // Save a session's sign-ups. okMsg overrides the usual message; "" shows none.
+  function saveSignupsNow(date, okMsg) {
+    var poll = resolvedNames(signText(date, "poll")), manual = resolvedNames(signText(date, "names"));
+    S.signups[date] = { poll: poll, names: manual }; delete S.signDraft[date];
+    var total = allNames(date).length;
+    renderSessions();
+    write("saveSignups", { date: date, text: manual.join("\n"), pollText: poll.join("\n") },
+      okMsg != null ? okMsg : total ? plural(total, "sign-up") + " saved" : "Sign-ups cleared");
   }
   function signResults(date, booked) {
     var names = allNames(date), f = courtsFit(names.length, booked), m = f.m;
@@ -925,7 +938,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       '<div id="signres-' + date + '">' + signResults(date, booked) + '</div>' +
       '<div class="att-foot"><button type="button" class="btn primary" data-act="sign-save" data-date="' + date + '"' + (dirty ? '' : ' disabled') + ' id="signsave-' + date + '">Save sign-ups</button>' +
       (dirty ? '<button type="button" class="btn" data-act="sign-revert" data-date="' + date + '">Undo changes</button>' : '') +
-      '<button type="button" class="btn" data-act="sign-copy" data-date="' + date + '">Copy list</button></div>' +
+      '<button type="button" class="btn" data-act="sign-copy" data-date="' + date + '" id="signcopybtn-' + date + '">' + (dirty ? 'Save and copy list' : 'Copy list') + '</button></div>' +
       '</div></details>';
   }
 
@@ -1309,14 +1322,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (a === "mark-delete-no") { S.mark.confirmDelete = false; renderSheet(); return; }
     if (a === "mark-delete-yes") { var mid = S.mark.id; S.mark = null; renderSheet(); write("deleteMark", mid, "Black mark deleted"); return; }
     if (a === "toggle-cleared") { S.showCleared = !S.showCleared; renderMarks(); return; }
-    if (a === "sign-save") {
-      var poll = resolvedNames(signText(date, "poll")), manual = resolvedNames(signText(date, "names"));
-      S.signups[date] = { poll: poll, names: manual }; delete S.signDraft[date];
-      var total = allNames(date).length;
-      renderSessions();
-      write("saveSignups", { date: date, text: manual.join("\n"), pollText: poll.join("\n") }, total ? plural(total, "sign-up") + " saved" : "Sign-ups cleared");
-      return;
-    }
+    if (a === "sign-save") { saveSignupsNow(date); return; }
     if (a === "sign-revert") { delete S.signDraft[date]; renderSessions(); return; }
     if (a === "sign-paste") {
       // Replace the poll names with the clipboard. Browsers may refuse to let a page read it (Apps Script
@@ -1349,8 +1355,12 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       return;
     }
     if (a === "sign-copy") {
-      S.copyOpen[date] = true; renderSessions();
-      copyToClipboard(copyText(date), $("signcopy-" + date));
+      // Unsaved changes are saved first, so the list posted in the group is the one the other admins see.
+      // The copy happens straight away, while the tap still counts (browsers only allow copying then).
+      var text = copyText(date), dirty = signDirty(date);
+      S.copyOpen[date] = true;
+      if (dirty) saveSignupsNow(date, ""); else renderSessions();
+      copyToClipboard(text, $("signcopy-" + date), dirty ? " and saved" : "");
       return;
     }
     if (a === "sign-addplayer") {
@@ -1425,6 +1435,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     $("signsum-" + d).innerHTML = signSummary(d);
     $("headcount-" + d).innerHTML = headCount(d, booked);
     $("signsave-" + d).disabled = !signDirty(d);
+    $("signcopybtn-" + d).textContent = signDirty(d) ? "Save and copy list" : "Copy list";
   });
   // Pasted View votes text that covers several days, for one session: just that day's part, and a note
   // of what was left out. Text without other days' headings comes back as it is. Text headed only with
