@@ -33,6 +33,26 @@ api.storage.local.get({ app: DEFAULT_APP, me: "" }).then(function (s) {
 });
 
 // WhatsApp lists your own vote as "You": swap in your name.
+// The app's address from a tab showing it: https://script.google.com/macros/s/<id>/exec, possibly with
+// /u/1/ (a second Google account) or /a/macros/<domain>/ (Workspace), and maybe a query or #hash after,
+// which are dropped.
+function appLinkFrom(url) {
+  var m = String(url || "").match(/^https:\/\/script\.google\.com\/((?:a\/macros\/[^\/]+|macros)(?:\/u\/\d+)?\/s\/[\w-]+)\/(exec|dev)\b/);
+  if (!m) return { error: "This tab isn’t the Breakfast Tennis app. Open the app in this tab, then try again." };
+  if (m[2] === "dev") return { error: "That’s the app’s test link (/dev). Open the usual link, ending in /exec, then try again." };
+  // Keep any /u/N/: it picks the Google account, which matters to admins signed in to several.
+  return { link: "https://script.google.com/" + m[1] + "/exec" };
+}
+$("usetab").onclick = async function () {
+  // activeTab lets the popup see this tab's address, because you opened Eggstension on it.
+  var tab = (await api.tabs.query({ active: true, currentWindow: true }))[0];
+  var r = appLinkFrom(tab && tab.url);
+  if (r.error) { say(r.error, true); return; }
+  $("app").value = r.link;
+  await api.storage.local.set({ app: r.link });
+  say("App link saved from this tab.");
+};
+
 function names(o) {
   var me = $("me").value.trim();
   return o.names.map(function (n) { return /^you$/i.test(n) && me ? me : n; });

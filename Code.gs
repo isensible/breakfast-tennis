@@ -43,8 +43,8 @@
 // Versions. Bump APP_VERSION with every new deployment: open pages compare it with the version they
 // loaded and offer a reload. EXTENSION_VERSION is the latest Eggstension (its manifest.json "version"):
 // the app tells anyone opening it from an older Eggstension to update.
-const APP_VERSION = '1.5.3';
-const EXTENSION_VERSION = '1.2.0';
+const APP_VERSION = '1.5.4';
+const EXTENSION_VERSION = '1.3.0';
 
 const LOOKBACK_DAYS = 56;     // how far back the page loads bookings
 const CLEARED_DAYS = 365;     // how far back cleared black marks are loaded (active ones always are)

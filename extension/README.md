@@ -17,7 +17,7 @@ It only reads the page. It never sends anything in WhatsApp, and it doesn't writ
 2. A temporary add-on is removed when Firefox closes. To keep it, it has to be signed through addons.mozilla.org (it can be unlisted).
 3. The first time you capture, Firefox asks to allow access to web.whatsapp.com. Allow it.
 
-**First use:** open Eggstension's **Settings** and enter your name. WhatsApp shows your own vote as "You". The app link is already set to the current deployment; change it only if the `/exec` link changes.
+**First use:** open Eggstension's **Settings** and enter your name. WhatsApp shows your own vote as "You". The app link is already set to the current deployment. If it ever changes, open the app in a tab, click Eggstension there, and tap **Use this tab's app link** under Settings. It refuses the `/dev` test link.
 
 ## Use
 
