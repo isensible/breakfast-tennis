@@ -981,7 +981,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       html += '<div class="standings">';
       if (bannedNow.length) html += '<div class="standing banned"><h3>Banned</h3><ul>' + bannedNow.map(function (x) {
         var b = x.st.banned, starts = b.from && b.from > (S.today || '');
-        return '<li><b>' + esc(x.p.name) + '</b><span>' + (starts ? 'from ' + fmt(b.from) + ' · ' : '') + banEnd(b) + (b.source === 'manual' ? ' (club)' : '') + '</span>' +
+        return '<li><b>' + esc(x.p.name) + '</b><span>' + (starts ? 'from ' + fmt(b.from) + ' · ' : '') + banEnd(b) + '</span>' +
           (b.note ? '<span>' + esc(b.note) + '</span>' : '') +
           '<button type="button" class="linklike" data-act="ban-open" data-pid="' + esc(x.p.id) + '">' + (b.source === 'manual' ? 'Change' : 'Set club ban') + '</button></li>';
       }).join("") + '</ul></div>';
