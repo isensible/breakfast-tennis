@@ -72,6 +72,11 @@ Players sign up for each session through the weekly WhatsApp poll, but some don'
   - **Match…**: pick the player they are. The name becomes your alias for them. Other admins see it too, until they have their own alias for that name.
   - **+ Add**: add them as a new player, if they'll be named on bookings.
 - **Save sign-ups** keeps both lists with the session so the other admins see the same count. Names filled in by PollCap aren't saved until you tap it; **Undo changes** puts back what was saved. Saving with both boxes empty removes the session's sign-ups.
+- **From a phone:** open the poll in the WhatsApp app, tap **View votes**, screenshot it and copy the text from the screenshot (iPhone: Live Text in Photos; Android: Google Lens or **Copy text**). Paste it into the session's **From the WhatsApp poll** box.
+  - Vote counts, the time of each vote, day headings, phone numbers and status-bar scraps are dropped, and the `~` before non-contacts is removed. A voter shown only as a phone number still counts.
+  - A long list may need a second screenshot: paste its text into the same box, below the first. Names repeated across the two are counted once.
+  - If the text covers several days, only this session's day is kept, and the app says what it left out.
+  - Your own vote shows as **You**. Use **Match…** to pick yourself once and it's recognised for you from then on.
 - **Copy list** copies a numbered list ready to post in the WhatsApp group ("Breakfast Tennis Wed 2 Dec 06:30–08:00", the names, and the number of players). If the copy doesn't work in your browser, the list appears in a box below to select and copy.
 - Sign-ups work for sessions whose bookings haven't opened yet.
 

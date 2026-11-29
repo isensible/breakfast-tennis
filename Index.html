@@ -695,10 +695,50 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     $("tally").textContent = shortSessions ? plural(shortSessions, "session") + " short of courts" : "";
   }
 
+  // Text copied from WhatsApp's "View votes" screen (e.g. from a screenshot on a phone) has more than
+  // names in it: vote counts, when each vote was cast, the day headings, the phone number under a
+  // "~name", and scraps of the phone's status bar. Keep just the names. A voter shown only as a
+  // phone number is kept, so they still count.
+  var PHONE_RE = /^\+?[\d\s()-]{7,}$/;
+  function dropPollNoise(lines) {
+    var out = [], afterTilde = false;
+    lines.forEach(function (raw) {
+      var l = raw.replace(/[\u200e\u200f\u202a-\u202e]/g, "").trim();
+      if (!l) return;
+      if (/^\d+\s+votes?$/i.test(l) || /^(poll votes|view votes|poll details|see all|view all|votes?)$/i.test(l)) return;
+      // When a vote was cast: "yesterday 18:11", "22/11/2026 11:38", "Wednesday at 07:02", "18:11".
+      if (/^(?:(?:today|yesterday|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)\s*(?:at\s*)?|\d{1,2}\/\d{1,2}\/\d{2,4},?\s*(?:at\s*)?)?\d{1,2}:\d{2}\s*(?:[ap]\.?m\.?)?$/i.test(l)) return;
+      // A poll option heading: a day followed by times, e.g. "Sunday 7-8.30/9am".
+      if (/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*\d/i.test(l)) return;
+      if (PHONE_RE.test(l)) { if (!afterTilde) out.push(l); afterTilde = false; return; }
+      if (!/[a-z]/i.test(l)) return;                     // status-bar scraps like "11:31%" or "0000"
+      l = l.replace(/\s+\+?\d[\d\s()-]{6,}$/, "");      // "~ Andy Mac +44 7842 …" on one line
+      afterTilde = /^~/.test(l);
+      out.push(l);
+    });
+    return out;
+  }
+  // Pasted poll text split by its day headings: [{dow, text}]. Text before any heading is under dow -1.
+  // Used when the whole View votes text, covering several days, is pasted into one session's box.
+  function splitPoll(text) {
+    var sections = [], cur = null;
+    String(text || "").split(/\r?\n/).forEach(function (raw) {
+      var l = raw.trim(), dow = dayOfLabel(l);
+      if (dow >= 0 && /\d/.test(l) && !/^\S+\s+(?:at\s+)?\d{1,2}:\d{2}$/i.test(l)) {
+        cur = sections.filter(function (x) { return x.dow === dow; })[0];
+        if (!cur) { cur = { dow: dow, text: "" }; sections.push(cur); }
+        return;
+      }
+      if (!cur) { cur = { dow: -1, text: "" }; sections.push(cur); }
+      cur.text += raw + "\n";
+    });
+    return sections;
+  }
+
   // Same rules as the server's parseNames_: one name per line (or a comma list on one line),
   // list markers and WhatsApp chat prefixes stripped, blanks and repeats dropped.
   function parseNames(text) {
-    var lines = String(text || "").split(/\r?\n/);
+    var lines = dropPollNoise(String(text || "").split(/\r?\n/));
     if (lines.filter(function (l) { return l.trim(); }).length === 1 && lines.join("").indexOf(",") !== -1) lines = lines.join("").split(",");
     var seen = {}, out = [];
     lines.forEach(function (l) {
@@ -874,7 +914,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     return '<details class="att signups" data-sign="' + date + '" data-booked="' + booked.join(",") + '"' + (S.openSign[date] ? ' open' : '') + '>' +
       '<summary><span class="att-title">Sign-ups</span><span class="att-sum" id="signsum-' + date + '">' + signSummary(date) + '</span></summary><div class="att-body">' +
       '<div class="field"><label class="flabel" for="signpoll-' + date + '">From the WhatsApp poll</label>' +
-      '<textarea class="sign-area" id="signpoll-' + date + '" data-date="' + date + '" data-kind="poll" placeholder="Capture with the PollCap extension, or paste names from the poll">' + esc(signText(date, "poll")) + '</textarea></div>' +
+      '<textarea class="sign-area" id="signpoll-' + date + '" data-date="' + date + '" data-kind="poll" placeholder="Capture with PollCap, or paste the names or the text of the poll’s View votes screen (e.g. copied from a screenshot)">' + esc(signText(date, "poll")) + '</textarea></div>' +
       '<div class="field"><label class="flabel" for="sign-' + date + '">Added by hand</label>' +
       '<textarea class="sign-area short" id="sign-' + date + '" data-date="' + date + '" data-kind="names" placeholder="People not on the poll, one per line">' + esc(signText(date, "names")) + '</textarea></div>' +
       '<div id="signres-' + date + '">' + signResults(date, booked) + '</div>' +
@@ -1351,6 +1391,23 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     $("headcount-" + d).innerHTML = headCount(d, booked);
     $("signsave-" + d).disabled = !signDirty(d);
   });
+  // Pasting View votes text that covers several days into one session's poll box: keep this day's names.
+  document.addEventListener("paste", function (e) {
+    var t = e.target;
+    if (!(t.classList && t.classList.contains("sign-area") && t.dataset.kind === "poll")) return;
+    var text = e.clipboardData ? e.clipboardData.getData("text") : "";
+    if (!text) return;
+    var dow = parse(t.dataset.date).getDay(), secs = splitPoll(text);
+    var others = secs.filter(function (x) { return x.dow >= 0 && x.dow !== dow; });
+    if (!others.length) return;   // nothing to separate: paste as usual
+    e.preventDefault();
+    var keep = secs.filter(function (x) { return x.dow === dow; }).map(function (x) { return x.text; }).join("\n");
+    var a = t.selectionStart, b = t.selectionEnd;
+    t.value = t.value.slice(0, a) + keep + t.value.slice(b);
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    toast(keep.trim() ? "Kept the " + DAY[dow] + " names; left out " + others.map(function (x) { return DAY[x.dow]; }).join(", ") + "."
+      : "That text has no " + DAY[dow] + " names, only " + others.map(function (x) { return DAY[x.dow]; }).join(", ") + ".", 6000);
+  }, true);
   document.addEventListener("submit", function (e) {
     e.preventDefault();
     if (e.target.id === "bookform") saveBooking();
