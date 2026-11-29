@@ -74,8 +74,10 @@ Players sign up for each session through the weekly WhatsApp poll, but some don'
 - **Save sign-ups** keeps both lists with the session so the other admins see the same count. Names filled in by PollCap aren't saved until you tap it; **Undo changes** puts back what was saved. Saving with both boxes empty removes the session's sign-ups.
 - **From a phone:** open the poll in the WhatsApp app, tap **View votes**, screenshot it and copy the text from the screenshot (iPhone: Live Text in Photos; Android: Google Lens or **Copy text**). Paste it into the session's **From the WhatsApp poll** box.
   - Vote counts, the time of each vote, day headings, phone numbers and status-bar scraps are dropped, and the `~` before non-contacts is removed. A voter shown only as a phone number still counts.
+  - **Paste** (beside the box's label) replaces the names with what you copied, in one tap. If the browser won't let the app read the clipboard, it clears the box and puts the cursor in it instead: long-press and tap Paste.
+  - **Clear** (beside the box's label) empties it, ready for a fresh paste. It's an unsaved change like any other, so **Undo changes** brings the names back.
   - A long list may need a second screenshot: paste its text into the same box, below the first. Names repeated across the two are counted once.
-  - If the text covers several days, only this session's day is kept, and the app says what it left out.
+  - If the text covers several days including this session's, only this session's day is kept, and the app says what it left out. Text headed only with another day is pasted whole, with a note to check you're in the right session.
   - Your own vote shows as **You**. Use **Match…** to pick yourself once and it's recognised for you from then on.
 - **Copy list** copies a numbered list ready to post in the WhatsApp group ("Breakfast Tennis Wed 2 Dec 06:30–08:00", the names, and the number of players). If the copy doesn't work in your browser, the list appears in a box below to select and copy.
 - Sign-ups work for sessions whose bookings haven't opened yet.

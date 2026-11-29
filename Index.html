@@ -238,6 +238,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .sign-area { width: 100%; min-height: 7.5em; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--bg); font: inherit; line-height: 1.4; }
 .sign-area.short { min-height: 4.5em; }
+.flabel-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.flabel-row .linklike { font-size: .85rem; padding: 4px 0; }
+.flabel-links { display: inline-flex; gap: 16px; }
 .sign-figures { display: flex; flex-wrap: wrap; gap: 8px 22px; font-variant-numeric: tabular-nums; }
 .sign-figures div { display: grid; }
 .sign-figures b { font-family: var(--display); font-size: 1.6rem; line-height: 1; }
@@ -913,7 +916,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var dirty = signDirty(date);
     return '<details class="att signups" data-sign="' + date + '" data-booked="' + booked.join(",") + '"' + (S.openSign[date] ? ' open' : '') + '>' +
       '<summary><span class="att-title">Sign-ups</span><span class="att-sum" id="signsum-' + date + '">' + signSummary(date) + '</span></summary><div class="att-body">' +
-      '<div class="field"><label class="flabel" for="signpoll-' + date + '">From the WhatsApp poll</label>' +
+      '<div class="field"><div class="flabel-row"><label class="flabel" for="signpoll-' + date + '">From the WhatsApp poll</label>' +
+      '<span class="flabel-links"><button type="button" class="linklike" data-act="sign-paste" data-date="' + date + '" title="Replace the names with what you copied">Paste</button>' +
+      (signText(date, "poll").trim() ? '<button type="button" class="linklike" data-act="sign-clear" data-date="' + date + '">Clear</button>' : '') + '</span></div>' +
       '<textarea class="sign-area" id="signpoll-' + date + '" data-date="' + date + '" data-kind="poll" placeholder="Capture with PollCap, or paste the names or the text of the poll’s View votes screen (e.g. copied from a screenshot)">' + esc(signText(date, "poll")) + '</textarea></div>' +
       '<div class="field"><label class="flabel" for="sign-' + date + '">Added by hand</label>' +
       '<textarea class="sign-area short" id="sign-' + date + '" data-date="' + date + '" data-kind="names" placeholder="People not on the poll, one per line">' + esc(signText(date, "names")) + '</textarea></div>' +
@@ -1313,6 +1318,36 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       return;
     }
     if (a === "sign-revert") { delete S.signDraft[date]; renderSessions(); return; }
+    if (a === "sign-paste") {
+      // Replace the poll names with the clipboard. Browsers may refuse to let a page read it (Apps Script
+      // pages run in a frame); then clear the box and put the cursor in it, so a long-press pastes.
+      var pdate = date;
+      function setPoll(text) {
+        S.signDraft[pdate] = S.signDraft[pdate] || {};
+        S.signDraft[pdate].poll = text;
+        renderSessions();
+        var el = $("signpoll-" + pdate); if (el) el.focus();
+      }
+      function manual() { setPoll(""); toast("The browser won’t let the app read what you copied. Long-press the box and tap Paste.", 6000); }
+      try {
+        navigator.clipboard.readText().then(function (text) {
+          if (!text || !text.trim()) { toast("Nothing copied yet. Copy the poll text first."); return; }
+          var r = forDay(text, parse(pdate).getDay());
+          setPoll(r.text);
+          var n = parseNames(r.text).length;
+          toast((r.note ? r.note + " " : "") + "Pasted " + plural(n, "name") + ". Check them, then Save sign-ups.", 6000);
+        }, manual);
+      } catch (err) { manual(); }
+      return;
+    }
+    if (a === "sign-clear") {
+      S.signDraft[date] = S.signDraft[date] || {};
+      S.signDraft[date].poll = "";
+      renderSessions();
+      var box = $("signpoll-" + date); if (box) box.focus();
+      toast("Poll names cleared, ready to paste. Undo changes brings them back.");
+      return;
+    }
     if (a === "sign-copy") {
       S.copyOpen[date] = true; renderSessions();
       copyToClipboard(copyText(date), $("signcopy-" + date));
@@ -1391,22 +1426,32 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     $("headcount-" + d).innerHTML = headCount(d, booked);
     $("signsave-" + d).disabled = !signDirty(d);
   });
-  // Pasting View votes text that covers several days into one session's poll box: keep this day's names.
+  // Pasted View votes text that covers several days, for one session: just that day's part, and a note
+  // of what was left out. Text without other days' headings comes back as it is. Text headed only with
+  // other days also comes back whole (never an empty paste), with a note to check it's the right session.
+  function forDay(text, dow) {
+    var secs = splitPoll(text), others = secs.filter(function (x) { return x.dow >= 0 && x.dow !== dow; });
+    if (!others.length) return { text: text, note: "", filtered: false };
+    var days = others.map(function (x) { return DAY[x.dow]; }).join(", ");
+    if (!secs.some(function (x) { return x.dow === dow; })) {
+      return { text: text, note: "Pasted, but these names are headed " + days + ", not " + DAY[dow] + ". Check it’s the right session.", filtered: false };
+    }
+    var keep = secs.filter(function (x) { return x.dow === dow; }).map(function (x) { return x.text; }).join("\n");
+    return { text: keep, note: "Kept the " + DAY[dow] + " names; left out " + days + ".", filtered: true };
+  }
+  // Pasting into a session's poll box: keep that day's names.
   document.addEventListener("paste", function (e) {
     var t = e.target;
     if (!(t.classList && t.classList.contains("sign-area") && t.dataset.kind === "poll")) return;
     var text = e.clipboardData ? e.clipboardData.getData("text") : "";
     if (!text) return;
-    var dow = parse(t.dataset.date).getDay(), secs = splitPoll(text);
-    var others = secs.filter(function (x) { return x.dow >= 0 && x.dow !== dow; });
-    if (!others.length) return;   // nothing to separate: paste as usual
+    var r = forDay(text, parse(t.dataset.date).getDay());
+    if (r.note) toast(r.note, 6000);
+    if (!r.filtered) return;   // nothing to separate: let the browser paste as usual
     e.preventDefault();
-    var keep = secs.filter(function (x) { return x.dow === dow; }).map(function (x) { return x.text; }).join("\n");
     var a = t.selectionStart, b = t.selectionEnd;
-    t.value = t.value.slice(0, a) + keep + t.value.slice(b);
+    t.value = t.value.slice(0, a) + r.text + t.value.slice(b);
     t.dispatchEvent(new Event("input", { bubbles: true }));
-    toast(keep.trim() ? "Kept the " + DAY[dow] + " names; left out " + others.map(function (x) { return DAY[x.dow]; }).join(", ") + "."
-      : "That text has no " + DAY[dow] + " names, only " + others.map(function (x) { return DAY[x.dow]; }).join(", ") + ".", 6000);
   }, true);
   document.addEventListener("submit", function (e) {
     e.preventDefault();
