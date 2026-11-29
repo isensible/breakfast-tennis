@@ -1,12 +1,34 @@
 {
   "manifest_version": 3,
-  "name": "PollCap for Breakfast Tennis",
-  "version": "1.1.0",
+  "name": "Eggstension for Breakfast Tennis",
+  "version": "1.2.0",
   "description": "Reads the names on a WhatsApp Web poll and opens the Breakfast Tennis app with them filled in.",
-  "action": { "default_popup": "popup.html", "default_title": "Capture poll votes" },
-  "permissions": ["scripting", "storage"],
-  "host_permissions": ["https://web.whatsapp.com/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Capture poll votes",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "permissions": [
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://web.whatsapp.com/*"
+  ],
   "browser_specific_settings": {
-    "gecko": { "id": "pollcap@breakfast-tennis", "strict_min_version": "115.0" }
+    "gecko": {
+      "id": "eggstension@breakfast-tennis",
+      "strict_min_version": "115.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   }
 }

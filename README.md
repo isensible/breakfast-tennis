@@ -9,7 +9,7 @@ Bookings are individual time slots: a court can have several in one session (for
 - `Code.gs` — server code (reads and writes the sheet, enforces the rules)
 - `Index.html` — the page
 - `appsscript.json` — project settings (London time zone, sign-in and access)
-- `extension/` — PollCap, the optional browser extension that reads the WhatsApp poll (see its README)
+- `extension/` — Eggstension, the optional browser extension that reads the WhatsApp poll (see its README)
 
 ## Setup (about 10 minutes)
 
@@ -58,7 +58,7 @@ The **Players** view lists everyone who books courts or plays on a booking. Each
 
 Players sign up for each session through the weekly WhatsApp poll, but some don't use the poll or WhatsApp. Each session card has a **Sign-ups** section with two lists:
 
-- **From the WhatsApp poll**: filled in by the PollCap extension (see `extension/README.md`), or paste the names from the poll, one per line. Each capture replaces this list, so re-capture as votes change during the week.
+- **From the WhatsApp poll**: filled in by the Eggstension extension (see `extension/README.md`), or paste the names from the poll, one per line. Each capture replaces this list, so re-capture as votes change during the week.
 - **Added by hand**: people who aren't on the poll. This list is kept when the poll list is replaced.
 - Both boxes tidy pasted text: numbering, bullets, WhatsApp chat prefixes ("[21/11/2026, 19:02] Ann: …"), "~" and "(you)" are removed; blank lines and repeated names are ignored. A single line of names separated by commas also works.
 - Everyone on either list counts once. The section shows how many signed up (and how many by hand), the courts needed (players ÷ 4, rounded up: 13 players need 4 courts), how many courts are booked, and a short verdict: "Book 1 more", "Just right" or "1 spare".
@@ -71,7 +71,7 @@ Players sign up for each session through the weekly WhatsApp poll, but some don'
 - Names that aren't on the Players list are shown dashed. They still count. Either:
   - **Match…**: pick the player they are. The name becomes your alias for them. Other admins see it too, until they have their own alias for that name.
   - **+ Add**: add them as a new player, if they'll be named on bookings.
-- **Save sign-ups** keeps both lists with the session so the other admins see the same count. Names filled in by PollCap aren't saved until you tap it; **Undo changes** puts back what was saved. Saving with both boxes empty removes the session's sign-ups.
+- **Save sign-ups** keeps both lists with the session so the other admins see the same count. Names filled in by Eggstension aren't saved until you tap it; **Undo changes** puts back what was saved. Saving with both boxes empty removes the session's sign-ups.
 - **From a phone:** open the poll in the WhatsApp app, tap **View votes**, screenshot it and copy the text from the screenshot (iPhone: Live Text in Photos; Android: Google Lens or **Copy text**). Paste it into the session's **From the WhatsApp poll** box.
   - Vote counts, the time of each vote, day headings, phone numbers and status-bar scraps are dropped, and the `~` before non-contacts is removed. A voter shown only as a phone number still counts.
   - **Paste** (beside the box's label) replaces the names with what you copied, in one tap. If the browser won't let the app read the clipboard, it clears the box and puts the cursor in it instead: long-press and tap Paste.
@@ -158,9 +158,9 @@ The app's version is shown at the bottom of the page. Anyone with the page open 
 To release:
 
 1. **App:** raise `APP_VERSION` at the top of `Code.gs` (1.1.0 → 1.2.0 for a feature, 1.1.1 for a fix), then deploy a new version as above. Without the bump, open pages won't know there's anything new.
-2. **PollCap:** raise `"version"` in `extension/manifest.json` **and** `EXTENSION_VERSION` in `Code.gs` to the same number, then deploy the app.
-   - The app tells anyone who opens it from an older PollCap to update.
-   - PollCap's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
+2. **Eggstension:** raise `"version"` in `extension/manifest.json` **and** `EXTENSION_VERSION` in `Code.gs` to the same number, then deploy the app.
+   - The app tells anyone who opens it from an older Eggstension to update.
+   - Eggstension's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
 3. Commit both to GitHub, so the repo matches what's deployed.
 
 ### Upgrading to 1.5.0 (club bans without an end date)

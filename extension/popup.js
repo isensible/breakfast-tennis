@@ -13,7 +13,7 @@ function newer(a, b) { // is version a newer than b?
   for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
   return false;
 }
-document.getElementById("ver").textContent = "PollCap v" + VERSION;
+document.getElementById("ver").textContent = "Eggstension v" + VERSION;
 fetch(LATEST_MANIFEST, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
   if (!m || !m.version || !newer(m.version, VERSION)) return;
   var a = document.getElementById("newver");
@@ -60,7 +60,7 @@ async function capture() {
     if (!tab || !/^https:\/\/web\.whatsapp\.com\//.test(tab.url || "")) { say("Open WhatsApp Web (web.whatsapp.com) in this tab first.", true); return; }
     // Firefox asks for site access on first use; Chrome and Edge grant it on install.
     if (!(await api.permissions.contains({ origins: [WHATSAPP] })) && !(await api.permissions.request({ origins: [WHATSAPP] }))) {
-      say("PollCap needs access to web.whatsapp.com to read the poll.", true); return;
+      say("Eggstension needs access to web.whatsapp.com to read the poll.", true); return;
     }
     var res = (await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["scrape.js"] }))[0];
     var out = res && res.result;

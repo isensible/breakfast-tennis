@@ -545,16 +545,16 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     } else notices.app = "";
     showNotices();
   }
-  // poll.v is the version of PollCap that sent the names (missing before 1.1.0).
+  // poll.v is the version of Eggstension that sent the names (missing before 1.1.0).
   function checkExtension(v) {
     if (S.extVersion && compareVersions(v, S.extVersion) < 0) {
-      notices.ext = "<span>PollCap " + (v ? "v" + esc(v) : "") + " is out of date: v" + esc(S.extVersion) +
+      notices.ext = "<span>Eggstension " + (v ? "v" + esc(v) : "") + " is out of date: v" + esc(S.extVersion) +
         " is available. Update it from the extension folder in the Breakfast Tennis project.</span>";
     } else notices.ext = "";
     showNotices();
   }
 
-  // ---------- names sent by the PollCap browser extension ----------
+  // ---------- names sent by the Eggstension browser extension ----------
   // The extension opens the app with #poll=<JSON {title, options: [{label, names}]}>. Each option goes to
   // the session whose day it starts with ("Wednesday 6.30-8am" → Wednesday), in the week the title's
   // "W/C 23" names (the nearby Monday that's the 23rd), or this week if the title has no W/C.
@@ -950,7 +950,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       '<div class="field"><div class="flabel-row"><label class="flabel" for="signpoll-' + date + '">From the WhatsApp poll</label>' +
       '<span class="flabel-links"><button type="button" class="linklike" data-act="sign-paste" data-date="' + date + '" title="Replace the names with what you copied">Paste</button>' +
       (signText(date, "poll").trim() ? '<button type="button" class="linklike" data-act="sign-clear" data-date="' + date + '">Clear</button>' : '') + '</span></div>' +
-      '<textarea class="sign-area" id="signpoll-' + date + '" data-date="' + date + '" data-kind="poll" placeholder="Capture with PollCap, or paste the names or the text of the poll’s View votes screen (e.g. copied from a screenshot)">' + esc(signText(date, "poll")) + '</textarea></div>' +
+      '<textarea class="sign-area" id="signpoll-' + date + '" data-date="' + date + '" data-kind="poll" placeholder="Capture with Eggstension, or paste the names or the text of the poll’s View votes screen (e.g. copied from a screenshot)">' + esc(signText(date, "poll")) + '</textarea></div>' +
       '<div class="field"><label class="flabel" for="sign-' + date + '">Added by hand</label>' +
       '<textarea class="sign-area short" id="sign-' + date + '" data-date="' + date + '" data-kind="names" placeholder="People not on the poll, one per line">' + esc(signText(date, "names")) + '</textarea></div>' +
       '<div id="signres-' + date + '">' + signResults(date, booked) + '</div>' +

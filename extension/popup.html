@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <style>
   body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; width: 320px; margin: 0; padding: 12px 14px; color: #15221b; }
-  h1 { font-size: 16px; margin: 0 0 8px; }
+  h1 { font-size: 16px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
   button { font: inherit; padding: 6px 12px; border-radius: 7px; border: 1px solid #1d6a4c; background: #1d6a4c; color: #fff; font-weight: 600; cursor: pointer; }
   button.plain { background: #fff; color: #1d6a4c; }
   button:disabled { opacity: .5; cursor: default; }
@@ -26,8 +26,8 @@
 </style>
 </head>
 <body>
-  <h1>Breakfast Tennis poll</h1>
-  <p class="msg" id="msg">On WhatsApp Web, open the poll's <b>View votes</b>, then capture.</p>
+  <h1><img src="icons/icon-32.png" alt="" width="22" height="22"> Eggstension</h1>
+  <p class="msg" id="msg">For the Breakfast Tennis poll. On WhatsApp Web, open the poll's <b>View votes</b>, then capture.</p>
   <div class="row"><button id="capture">Capture votes</button></div>
   <div id="result" hidden>
     <ul id="options"></ul>
