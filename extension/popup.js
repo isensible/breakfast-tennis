@@ -61,7 +61,8 @@ function names(o) {
 function show() {
   $("options").innerHTML = captured.options.map(function (o, i) {
     var list = names(o);
-    return '<li><label><input type="checkbox" data-i="' + i + '" checked> ' + esc(o.label) + '<span class="n">' + list.length + '</span></label>' +
+    // An option nobody voted for starts unticked: sending it would empty that session's poll names.
+    return '<li><label><input type="checkbox" data-i="' + i + '"' + (list.length ? ' checked' : '') + '> ' + esc(o.label) + '<span class="n">' + list.length + '</span></label>' +
       '<span class="who">' + esc(list.join(", ") || "No votes") + '</span></li>';
   }).join("");
   var warn = captured.warnings.slice();
@@ -71,32 +72,43 @@ function show() {
   $("warnings").innerHTML = warn.map(function (w) { return '<p class="warn">' + esc(w) + '</p>'; }).join("");
   say(captured.title ? captured.title : "Captured. Untick any sessions you don't want to send.");
   $("result").hidden = false;
+  $("capture").hidden = true;   // "Capture again" takes over
 }
 
-async function capture() {
+// auto: run when the popup opens. It says what to do next rather than reporting errors, and never asks
+// for permission (a browser only allows that after a tap).
+async function capture(auto) {
   $("capture").disabled = true;
   try {
     var tab = (await api.tabs.query({ active: true, currentWindow: true }))[0];
-    if (!tab || !/^https:\/\/web\.whatsapp\.com\//.test(tab.url || "")) { say("Open WhatsApp Web (web.whatsapp.com) in this tab first.", true); return; }
+    if (!tab || !/^https:\/\/web\.whatsapp\.com\//.test(tab.url || "")) {
+      say(auto ? "This tab isn’t WhatsApp Web. Open web.whatsapp.com here, then the poll’s View votes." : "Open WhatsApp Web (web.whatsapp.com) in this tab first.", !auto);
+      return;
+    }
     // Firefox asks for site access on first use; Chrome and Edge grant it on install.
-    if (!(await api.permissions.contains({ origins: [WHATSAPP] })) && !(await api.permissions.request({ origins: [WHATSAPP] }))) {
-      say("Eggstension needs access to web.whatsapp.com to read the poll.", true); return;
+    if (!(await api.permissions.contains({ origins: [WHATSAPP] }))) {
+      if (auto) { say("WhatsApp Web. Tap Capture votes to let Eggstension read the poll."); return; }
+      if (!(await api.permissions.request({ origins: [WHATSAPP] }))) { say("Eggstension needs access to web.whatsapp.com to read the poll.", true); return; }
     }
     var res = (await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["scrape.js"] }))[0];
     var out = res && res.result;
-    if (!out) { say("Couldn't read the page. Reload WhatsApp Web and try again.", true); return; }
-    if (out.error) { say(out.error, true); $("result").hidden = true; return; }
+    if (!out) { say("Couldn't read the page. Reload WhatsApp Web and try again.", !auto); return; }
+    if (out.error) {
+      $("result").hidden = true; $("capture").hidden = false;
+      say(auto ? "WhatsApp Web. Open the poll and click View votes, then Capture votes." : out.error, !auto);
+      return;
+    }
     captured = out;
     show();
   } catch (e) {
-    say("Something went wrong: " + (e && e.message ? e.message : e), true);
+    if (!auto) say("Something went wrong: " + (e && e.message ? e.message : e), true);
   } finally {
     $("capture").disabled = false;
   }
 }
 
-$("capture").onclick = capture;
-$("again").onclick = capture;
+$("capture").onclick = function () { capture(false); };
+$("again").onclick = function () { capture(false); };
 $("send").onclick = function () {
   var app = $("app").value.trim() || DEFAULT_APP;
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(app)) { say("The app link should start https://script.google.com/ and end /exec.", true); $("settings").open = true; return; }
@@ -107,3 +119,6 @@ $("send").onclick = function () {
   api.tabs.create({ url: app + "#poll=" + encodeURIComponent(JSON.stringify(poll)) });
   window.close();
 };
+
+// Look at the tab straight away: say what to do, or capture if the votes are already open.
+capture(true);

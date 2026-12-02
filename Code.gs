@@ -2,7 +2,8 @@
  * Breakfast Tennis court bookings — Google Apps Script backend.
  *
  * Tabs in the spreadsheet this script is bound to (created automatically; other tabs are never touched):
- *   Settings:   book-ahead days, courts, booking lengths, start step, confirm hours, ban rule, session times
+ *   Settings:   book-ahead days, courts, indoor courts, booking lengths, start step, confirm hours, ban rule,
+ *               session times
  *   Players:    ID | Name | Booker | Free to book from | Ban note   — everyone who books or plays on a booking.
  *               Free to book from is the club's ban: a date, or "Banned" for a ban with no end date yet.
  *   Aliases:    Alias | Player | Player name | Added by | Updated   — other names players sign up under,
@@ -43,8 +44,8 @@
 // Versions. Bump APP_VERSION with every new deployment: open pages compare it with the version they
 // loaded and offer a reload. EXTENSION_VERSION is the latest Eggstension (its manifest.json "version"):
 // the app tells anyone opening it from an older Eggstension to update.
-const APP_VERSION = '1.5.4';
-const EXTENSION_VERSION = '1.3.0';
+const APP_VERSION = '1.6.1';
+const EXTENSION_VERSION = '1.4.0';
 
 const LOOKBACK_DAYS = 56;     // how far back the page loads bookings
 const CLEARED_DAYS = 365;     // how far back cleared black marks are loaded (active ones always are)
@@ -75,6 +76,7 @@ const DEFAULT_SETTINGS = [
   ['Setting', 'Value', ''],
   ['Book ahead days', '9', ''],
   ['Courts', '14', ''],
+  ['Indoor courts', '10', ''],
   ['Booking lengths (minutes)', '60, 90, 120', ''],
   ['Start time step (minutes)', '30', ''],
   ['Confirm players (hours before)', '72', ''],
@@ -92,6 +94,7 @@ const DEFAULT_SETTINGS = [
 const DEFAULT_LENGTHS = [60, 90, 120];
 const DEFAULT_STEP = 30;
 const DEFAULT_CONFIRM_HOURS = 72;
+const DEFAULT_INDOOR_COURTS = 10;
 const DEFAULT_BAN = { marks: 3, periodDays: 90, banDays: 30 };
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -196,7 +199,7 @@ function saveSignups(p) {
       ? (row ? parseNames_(sh.getRange(row, 6).getDisplayValue()) : [])
       : parseNames_(String(p.pollText).slice(0, 10000));
     // "You" is whoever captured the poll, a different person for each admin: it must be resolved first.
-    if (poll.concat(manual).some(x => /^you$/i.test(x))) throw new Error('Pick who “You” is before saving: on the sign-ups, choose yourself under You.');
+    if (poll.concat(manual).some(x => /^you$/i.test(x))) throw new Error('Pick who “You” is before saving: tap “You ?” and pick yourself.');
     const count = mergeNames_(poll, manual).length;
     if (!count) { if (row) sh.deleteRow(row); return; }
     const values = [date, manual.join('\n'), count, new Date(), userEmail_(), poll.join('\n')];
@@ -482,7 +485,7 @@ function removePlayer(id) {
     if (used) parts.push(used + ' booking' + (used === 1 ? '' : 's'));
     if (marked) parts.push(marked + ' black mark' + (marked === 1 ? '' : 's'));
     if (parts.length) {
-      throw new Error(player.name + ' has ' + parts.join(' and ') + ', so can’t be removed. Untick Booker if they no longer book courts.');
+      throw new Error(player.name + ' has ' + parts.join(' and ') + ', so can’t be removed. Untick “Books courts” if they no longer book.');
     }
     const ash = aliasesSheet_();
     readAliases_(players).filter(a => a.playerId === player.id).map(a => a.row).sort((x, y) => y - x).forEach(r => ash.deleteRow(r));
@@ -542,7 +545,7 @@ function checkNewName_(name, players, selfId) {
   if (/^(you|me)$/i.test(name)) throw new Error('Use their real name: "' + name + '" means whoever is using the app.');
   if (name.length > 40) throw new Error('Keep names under 40 characters.');
   const clash = players.filter(x => x.id !== selfId && x.name.toLowerCase() === name.toLowerCase())[0];
-  if (clash) throw new Error(name + ' is already on the Players list (' + clash.id + '). Add an initial to tell them apart.');
+  if (clash) throw new Error(name + ' is already on the Players list. Add an initial to tell them apart.');
 }
 
 /** Rewrite the readable name columns in Bookings and Black marks after a rename. */
@@ -829,8 +832,8 @@ function settingsSheet_() {
     sh.getRange(1, 1, 30, 3).setNumberFormat('@'); // keep times and lists as plain text
     sh.getRange(1, 1, DEFAULT_SETTINGS.length, 3).setValues(DEFAULT_SETTINGS);
     sh.getRange('A1:B1').setFontWeight('bold');
-    sh.getRange('A13:C13').setFontWeight('bold');
-    sh.getRange('E13').setValue('One row per session day. Times are 24-hour hh:mm. The list ends at the first blank row.')
+    sh.getRange('A14:C14').setFontWeight('bold');
+    sh.getRange('E14').setValue('One row per session day. Times are 24-hour hh:mm. The list ends at the first blank row.')
       .setFontStyle('italic').setFontColor('#666666');
     sh.autoResizeColumns(1, 3);
   }
@@ -850,6 +853,7 @@ function readConfig_() {
     const label = values[i][0].trim().toLowerCase();
     if (label === 'book ahead days') found.ahead = [values[i][1], i];
     else if (label === 'courts') found.courts = [values[i][1], i];
+    else if (label.indexOf('indoor courts') === 0) found.indoor = [values[i][1], i];
     else if (label.indexOf('booking length') === 0) found.lengths = [values[i][1], i];
     else if (label.indexOf('start time step') === 0) found.step = [values[i][1], i];
     else if (label.indexOf('confirm player') === 0 || label.indexOf('confirm opponent') === 0) found.confirm = [values[i][1], i];
@@ -869,6 +873,15 @@ function readConfig_() {
   if (!found.courts) throw new Error('Settings tab: add a "Courts" row, e.g. 14.');
   const courts = Number(found.courts[0]);
   if (!(courts >= 1 && courts <= 40 && Math.floor(courts) === courts)) throw new Error(where('courts') + ': "Courts" must be a whole number between 1 and 40.');
+
+  // Courts 1 to this number are always shown; the rest only when booked (or when asked for).
+  let indoorCourts = Math.min(DEFAULT_INDOOR_COURTS, courts);
+  if (found.indoor && found.indoor[0].trim()) {
+    indoorCourts = Number(found.indoor[0]);
+    if (!(indoorCourts >= 0 && indoorCourts <= courts && Math.floor(indoorCourts) === indoorCourts)) {
+      throw new Error(where('indoor') + ': "Indoor courts" must be a whole number from 0 to ' + courts + ' (the number of courts).');
+    }
+  }
 
   let lengths = DEFAULT_LENGTHS.slice();
   if (found.lengths && found.lengths[0].trim()) {
@@ -932,7 +945,8 @@ function readConfig_() {
   if (!sessions.length) throw new Error('Settings tab: list at least one session day under the "Day" heading.');
   sessions.sort((a, b) => ((a.dow + 6) % 7) - ((b.dow + 6) % 7)); // Monday first
 
-  return { bookAheadDays: bookAheadDays, courts: courts, lengths: lengths, step: step, confirmHours: confirmHours, ban: ban, perCourt: perCourt, periods: periods, sessions: sessions };
+  return { bookAheadDays: bookAheadDays, courts: courts, indoorCourts: indoorCourts, lengths: lengths, step: step, confirmHours: confirmHours,
+    ban: ban, perCourt: perCourt, periods: periods, sessions: sessions };
 }
 
 function dayIndex_(text) {

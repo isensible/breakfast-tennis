@@ -24,79 +24,77 @@ Bookings are individual time slots: a court can have several in one session (for
 
 ## Using it
 
-- **Add a booking:** tap **+** at the end of a court's lane (it starts at the court's first uncovered time and picks a length that fills the gap), or tap an empty spot on the lane to start at that time.
-- **Change or delete a booking:** tap the green block.
+The app has three tabs: **Sessions**, **Players** and **Marks**.
+
+### Sessions
+
+- **Courts shown:** the indoor courts (1–10) always show, so gaps between booked courts are easy to spot when trying for courts next to each other. Outdoor courts (11–14) show only when one is booked; tap **Show courts 11–14** under a session to see them all. The split comes from **Indoor courts** in Settings.
+- **Add a booking:** tap **+** at the end of a court's lane. It starts at the court's first uncovered time and picks a length that fills the gap; change either in the form.
+- **Change or delete a booking:** tap its block.
 - The form shows the finish time, notes when a booking starts before or runs past the session, and won't save if it clashes with another booking on that court.
 - Court numbers are coloured by coverage of the published session: green = covered, yellow = partly, dashed = free.
 - Each session is split into **periods** (3 by default), each a short timed match after which players change courts. Dotted lines on each court mark them. A court counts for a period only if it's booked for the whole of it.
 - Each session's header shows players (from its sign-ups) against courts booked per period, with a verdict (courts needed = players ÷ 4, rounded up): for example "18 players · 5 / 5 / 4 courts · Period 3: book 1 more". When every period has the same number of courts it just says "4 courts". The week line says how many sessions are short of courts.
 
-### Players
-
-The **Players** view lists everyone who books courts or plays on a booking. Each player has a fixed ID (P0001, P0002 …) that bookings and attendance use, so renaming a player updates them everywhere.
-
-- **Booker**: tick for the people who book courts. Only bookers appear under "Booked by" in the booking form.
-- **Rename** and **Remove**: a player who is on a booking or has a black mark can't be removed; untick Booker instead.
-- Names must be unique; add an initial to tell two people apart.
-- **Aliases** ("aka"): other names a player signs up under, usually their name in an admin's phone contacts, such as "Bob Tennis".
-  - Each admin has their own, because contacts differ: your "Dave" may not be someone else's.
-  - The Players list shows each alias with whose it is, for example "aka Bob Tennis (you), Bobby (ann)".
-  - **Edit** a player to change *your* aliases for them, separated by `;`. Other admins' aliases are theirs to change, or edit the **Aliases** tab.
-  - An alias can't be another player's actual name. The Players search finds people by alias too.
-  - **Renaming** a player keeps their old name as an alias for everyone, so sign-up lists saved or pasted with the old name still match them.
-
 ### Players on a booking and booking status
 
-- Besides the booker, each booking can name **up to 3 players**, picked from the Players list. You don't need to name everyone who'll play. Add new people on the Players view first.
+- Besides the booker, a booking can name **up to 3 players**. The form shows one player box; tap **+ Another player** for more. You don't need to name everyone who'll play. Add new people on the Players tab first.
 - A booking with at least one player named is **Confirmed**.
-- A booking with no players named, made **more than 72 hours ahead**, starts as **Provisional** (hatched, "Prov" tag), with the deadline for naming players. One made **inside 72 hours** starts as **Confirmed**. The 72 comes from **Confirm players (hours before)** in Settings.
-- When no players are named you can switch the status between Provisional and Confirmed yourself, for example once you've checked the club system.
-- A provisional booking still with no players named at the deadline is flagged **"Cancelled?"** (orange), because the club may have cancelled it. Nothing is blocked: check the club system, then name the players, mark it confirmed, or delete it.
-- The **Needs players** list at the top of the Sessions view shows "Cancelled?" bookings and any provisional booking whose deadline is within 2 days. Tap one to open it.
+- A booking with no players named, made **more than 72 hours ahead**, starts as **Provisional** (hatched, "Prov" tag). The form says when players must be named by. One made **inside 72 hours** starts as **Confirmed**. The 72 comes from **Confirm players (hours before)** in Settings.
+- A provisional booking still with no players named at the deadline is flagged **"Cancelled?"** (orange), because the club may have cancelled it. Nothing is blocked: check the club system, then name a player, tap **Still booked on the club system** (it saves as Confirmed), or delete it.
+- The **Needs players** list at the top of the Sessions tab shows "Cancelled?" bookings and any provisional booking whose deadline is within 2 days. Tap one to open it.
 
 ### Sign-ups
 
-Players sign up for each session through the weekly WhatsApp poll, but some don't use the poll or WhatsApp. Each session card has a **Sign-ups** section with two lists:
+Players sign up for each session through the weekly WhatsApp poll, but some don't use the poll or WhatsApp. Each session card has a **Sign-ups** section. **Changes save automatically**: a moment after you stop typing, when you leave the box, or straight away for everything else. The line beside **Copy list** says "Saving…", "Saved" or what's stopping it.
 
-- **From the WhatsApp poll**: filled in by the Eggstension extension (see `extension/README.md`), or paste the names from the poll, one per line. Each capture replaces this list, so re-capture as votes change during the week.
-- **Added by hand**: people who aren't on the poll. This list is kept when the poll list is replaced.
-- Both boxes tidy pasted text: numbering, bullets, WhatsApp chat prefixes ("[21/11/2026, 19:02] Ann: …"), "~" and "(you)" are removed; blank lines and repeated names are ignored. A single line of names separated by commas also works.
-- Everyone on either list counts once. The section shows how many signed up (and how many by hand), the courts needed (players ÷ 4, rounded up: 13 players need 4 courts), how many courts are booked, and a short verdict: "Book 1 more", "Just right" or "1 spare".
+- **From the WhatsApp poll:** filled in by Eggstension (see `extension/README.md`), or paste the names, one per line. Each capture replaces this list, so re-capture as votes change during the week. A capture or a **Paste** saves straight away and offers **Undo**.
+- **Add someone not on the poll:** type their name and tap **Add**. Names added this way show with **×** to remove them. They're kept when the poll list is replaced.
+- Pasted text is tidied: numbering, bullets, WhatsApp chat prefixes ("[21/11/2026, 19:02] Ann: …"), "~" and "(you)" are removed; blank lines and repeated names are ignored. A single line of names separated by commas also works.
+- Everyone signed up counts once, and shows as a name chip. The session header shows the count and the verdict.
 - Names that match an alias are shown, counted and saved as that player's name, so "Bob Tennis" from the poll becomes "Bob S". In order, a name means:
   1. the player with that name;
   2. the player **you** gave that alias;
   3. the player everyone else's aliases agree on.
-- If other admins' aliases point at different players and you have none for that name, it's flagged ("Dave?", and "1 to check" on the Sign-ups line) with a **Which?** picker. Pick the player, or someone else entirely.
-- Either way, **Match…** and **Which?** save the name as your alias for that player, so it's recognised for you from then on. The name in that session changes straight away, as an unsaved change until you tap **Save sign-ups**.
-- Names that aren't on the Players list are shown dashed. They still count. Either:
-  - **Match…**: pick the player they are. The name becomes your alias for them. Other admins see it too, until they have their own alias for that name.
-  - **+ Add**: add them as a new player, if they'll be named on bookings.
-- **Save sign-ups** keeps both lists with the session so the other admins see the same count. Names filled in by Eggstension aren't saved until you tap it; **Undo changes** puts back what was saved. Saving with both boxes empty removes the session's sign-ups.
-- **From a phone:** open the poll in the WhatsApp app, tap **View votes**, screenshot it and copy the text from the screenshot (iPhone: Live Text in Photos; Android: Google Lens or **Copy text**). Paste it into the session's **From the WhatsApp poll** box.
+- **Names with "?"** (dashed) aren't a player on the list yet. They still count. Tap one to say who it is:
+  - pick the player (it becomes your alias for them, so it's recognised for you from then on); or
+  - **Add as a new player**, if they'll be named on bookings.
+  - If other admins' aliases point at different players, those players are listed first, and the **Sign-ups** line says "1 to check".
+- **"You"** is your own vote, which means a different person for each admin. Tap **You ?** and pick yourself once; it's recognised for you from then on. Until then the sign-ups aren't saved or copied, so "You" never reaches the sheet or the group.
+- **From a phone** (**How?** beside the poll box shows these steps): open the poll in the WhatsApp app, tap **View votes**, screenshot it, and open the screenshot so its text can be selected (iPhone: in Photos with **Live Text**; Android: with Google Lens or Gemini). Touch and hold the text, tap **Select all**, then **Copy**. Tap **Paste** beside the poll box. There's no need to edit the copied text first:
   - Vote counts, the time of each vote, day headings, phone numbers and status-bar scraps are dropped, and the `~` before non-contacts is removed. A voter shown only as a phone number still counts.
-  - **Paste** (beside the box's label) replaces the names with what you copied, in one tap. If the browser won't let the app read the clipboard, it clears the box and puts the cursor in it instead: long-press and tap Paste.
-  - **Clear** (beside the box's label) empties it, ready for a fresh paste. It's an unsaved change like any other, so **Undo changes** brings the names back.
-  - A long list may need a second screenshot: paste its text into the same box, below the first. Names repeated across the two are counted once.
-  - If the text covers several days including this session's, only this session's day is kept, and the app says what it left out. Text headed only with another day is pasted whole, with a note to check you're in the right session.
-  - Your own vote shows as **You**, which means a different person for each admin. Pick yourself under **Who are you?** once and it's recognised for you from then on. Until then, the list can't be saved or copied, so "You" never reaches the sheet or the group. "You" and "Me" can't be player names either.
-- **Copy list** copies a numbered list ready to post in the WhatsApp group ("Breakfast Tennis Wed 2 Dec 06:30–08:00", the names, and the number of players). If the copy doesn't work in your browser, the list appears in a box below to select and copy. If there are unsaved changes, the button reads **Save and copy list** and saves them first, so the list you post is the one the other admins see.
+  - If the browser won't let the app read the clipboard, the box is selected instead: long-press it and tap Paste.
+  - A long list may need more than one screenshot. After a paste the link reads **Paste more** for 15 minutes: copy the next screenshot's text and tap it to add those names to the list instead of replacing it. Names on more than one screenshot count once, and each paste has **Undo**. After 15 minutes the link is back to **Paste**, so a fresh capture later in the week replaces the old list.
+  - If the text covers several days including this session's, only this session's day is kept, and the app says what it left out. A later screenshot that carries on this session's list and runs into the next day's heading keeps just the names before that heading. Text headed only with another day is pasted whole, with a note to check you're in the right session.
+- **Copy list** copies a numbered list ready to post in the WhatsApp group ("Breakfast Tennis Wed 2 Dec 06:30–08:00", the names, and the number of players). If the copy doesn't work in your browser, the list appears in a box below to select and copy.
 - Sign-ups work for sessions whose bookings haven't opened yet.
 
 The screens keep text short; this README has the detail.
 
-### Black marks and bans
+### Players
+
+The **Players** tab lists everyone who books courts or plays on a booking, with tags for bookers, bans and black marks. Tap a player to edit them. Each player has a fixed ID (P0001, P0002 …) in the sheet that bookings use, so renaming a player updates them everywhere.
+
+- **Books courts:** tick for the people who book courts. Only bookers appear under "Booked by" in the booking form.
+- **Remove:** a player who is on a booking or has a black mark can't be removed; untick Books courts instead.
+- Names must be unique; add an initial to tell two people apart.
+- **Your names for them** (aliases): other names a player signs up under, usually their name in your phone contacts, such as "Bob Tennis". Separate them with `;`.
+  - Each admin has their own, because contacts differ: your "Dave" may not be someone else's. The edit form lists other admins' names for the player; theirs are theirs to change, or edit the **Aliases** tab.
+  - An alias can't be another player's actual name. The Players search finds people by alias too.
+  - **Renaming** a player keeps their old name as an alias for everyone, so sign-up lists saved or pasted with the old name still match them.
+
+### Black marks and bans (Marks tab)
 
 The club's systems are the record for bookings, black marks and bans; this app is the admin team's working copy. So black marks and bans are **information only**: they never block or change a booking, and the club's own record always comes first.
 
-Black marks are given by the club, for a no-show, being a few minutes late, or sometimes a fault in the club's attendance system. Record them on the **Players** view with **Add black mark**: any player, a date, a reason (No-show, Late, System fault, Other), optionally the session or booking it relates to, and a note.
+Black marks are given by the club, for a no-show, being a few minutes late, or sometimes a fault in the club's attendance system. Record them on the **Marks** tab with **Add black mark**: any player, a date, a reason (No-show, Late, System fault, Other), a status and a note.
 
-- **Status:** **Active**, **Disputed** (you're asking the club managers to clear it) or **Cleared**, with a status note such as "Emailed the club manager on 21 Nov".
-- **Worked-out bans (a guide):** the app applies the club's usual rule to Active and Disputed marks: 3 within 90 days means a 30-day court and lesson ban. It starts the day after the third mark, because the club's system runs overnight, and lasts 30 days: a third mark on Wed 18 Nov means banned from Thu 19 Nov to Fri 18 Dec, free to book again on Sat 19 Dec. A mark added today shows its ban as starting tomorrow. The marks that led to a ban are used up and labelled **Led to ban**. The 3, 90 and 30 are Settings rows; set **Black marks for a ban** to `0` to turn the calculation off.
-- **The club's ban date:** open a player with **Edit** and set **Free to book from** to the date the club says they can book again. It replaces the worked-out ban for that player, whether it's longer, shorter or already over. Leave it empty to use the worked-out date.
-- **Mark as banned:** for a ban the club has given, with or without black marks recorded here. Pick the player, choose **No end date yet** or the date they're **free to book from**, and add a note if you like (such as "Club email, 28 Nov"). It replaces any ban worked out from marks. Use **Change** beside them under **Banned** to set an end date when you hear one, or **Lift ban**.
-- **Banned now** and **One mark from a ban** at the top of the Black marks panel show who is banned and until when, and whose marks to try to get cleared first, with the date their oldest counting mark drops off.
-- The mark form shows what the usual rule would make of a mark before you save, for example "By the usual rule, this means a ban for Chris Wood from Sun 22 Nov to Mon 21 Dec, free to book again Tue 22 Dec".
-- **Bookings:** anyone can be recorded as a booker or player, banned or not. The booking form just notes "Ann Lee has a ban recorded on this date (free to book from 14 Dec)" for information.
+- **Status:** **Active**, **Disputed** (you're asking the club managers to clear it) or **Cleared**. Use the note for both what happened and where things stand, such as "10 minutes late; emailed the club manager on 21 Nov".
+- **Worked-out bans (a guide):** the app applies the club's usual rule to Active and Disputed marks: 3 within 90 days means a 30-day court and lesson ban. It starts the day after the third mark, because the club's system runs overnight, and lasts 30 days: a third mark on Wed 18 Nov means banned from Thu 19 Nov to Fri 18 Dec, free to book again on Sat 19 Dec. The marks that led to a ban are used up and labelled **Led to ban**. The 3, 90 and 30 are Settings rows; set **Black marks for a ban** to `0` to turn the calculation off.
+- **Mark as banned:** the one place to record a ban the club has given, with or without black marks here. Pick the player, choose **No end date yet** or the date they're **free to book from**, and add a note if you like (such as "Club email, 28 Nov"). It replaces any ban worked out from marks, whether longer, shorter or already over. Use **Change** (or **Set club ban** for a worked-out ban) beside them under **Banned** to set an end date when you hear one, or **Lift ban**.
+- **Banned** and **One from a ban** at the top of the tab show who is banned and until when, and whose marks to try to get cleared first, with the date their oldest counting mark drops off.
+- The mark form shows what the usual rule would make of a mark before you save, for example "Ban: Sun 22 Nov – Mon 21 Dec".
+- **Bookings:** anyone can be recorded as a booker or player, banned or not. The booking form just notes the ban for information.
 
 ## Settings tab
 
@@ -105,13 +103,14 @@ Change these in the sheet; the app picks them up the next time anyone loads or r
 | Setting | Default | Meaning |
 |---|---|---|
 | Book ahead days | 9 | Bookings open this many days before a session. Later sessions are locked, show their opening date, and the server refuses them. |
-| Courts | 14 | Number of courts shown for each session. |
+| Courts | 14 | Number of courts. |
+| Indoor courts | 10 | Courts 1 to this number always show. The rest (outdoor) show only when booked, or when **Show courts …** is tapped. If this row is missing, 10 is used. |
 | Booking lengths (minutes) | 60, 90, 120 | The lengths offered in the booking form, separated by commas. |
 | Confirm players (hours before) | 72 | A booking with no players named is *provisional*. Players must be named this many hours before it starts, or the club cancels it. If this row is missing, 72 is used. An older sheet's "Confirm opponent (hours before)" row also works. |
 | Black marks for a ban | 3 | Active or disputed black marks within the period that lead to a worked-out ban. `0` turns the calculation off. If this row is missing, 3 is used. |
 | Black mark period (days) | 90 | How many days black marks count for. If missing, 90. |
 | Ban length (days) | 30 | How many days a ban lasts, starting the day after the last mark; the player is free to book again the day after. If missing, 30. |
-| Players per court | 4 | Used by Sign-ups to work out courts needed. If missing, 4. |
+| Players per court | 4 | Used to work out courts needed. If missing, 4. |
 | Periods per session | 3 | How many equal periods a session is split into for counting courts. If missing, 3. |
 | Start time step (minutes) | 30 | Start times offered in the form (30 gives 06:00, 06:30, 07:00 …). Use 5, 10, 15, 20, 30 or 60. |
 
@@ -163,6 +162,16 @@ To release:
    - Eggstension's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
 3. Commit both to GitHub, so the repo matches what's deployed.
 
+### Upgrading to 1.6.0 (simpler screens)
+
+No changes to the sheet are needed. Optionally add an **Indoor courts** row to the Settings tab (under **Courts**); without it, courts 1–10 always show. What changed:
+
+- Outdoor courts show only when booked; **+** is the one way to add a booking.
+- Sign-ups save automatically; the poll box, chips with "?" and **Add** replace the second box, Save, Undo changes, Match…, Which? and Who are you?.
+- The booking form starts with one player box and only asks about status when a booking may have been cancelled.
+- Black marks have their own **Marks** tab; tap a player to edit them; bans are set only with **Mark as banned**.
+- A black mark has one note. Existing status notes show after the note and are merged into it the next time the mark is saved. The session a mark relates to is no longer asked for, but existing links are kept.
+
 ### Upgrading to 1.5.0 (club bans without an end date)
 
 The **Players** tab gains a fifth column, **Ban note**, added the first time the new version runs.
@@ -173,7 +182,7 @@ A new **Aliases** tab is added the first time the new version runs. If you used 
 
 ### Upgrading to separate poll and hand-added sign-ups
 
-The **Sign-ups** tab gains a sixth column, **Poll names**, which is added the first time the new version runs. Names already saved stay in **Names** and show under **Added by hand**. After your first capture from the poll, anyone on both lists is counted once; clear them from **Added by hand** whenever you like.
+The **Sign-ups** tab gains a sixth column, **Poll names**, which is added the first time the new version runs. Names already saved stay in **Names** and show as added by hand. After your first capture from the poll, anyone on both lists is counted once.
 
 ### Earlier versions
 
@@ -193,13 +202,13 @@ Safe way to upgrade:
 1. **Back up:** in the spreadsheet, **File → Make a copy**. The copy includes the script.
 2. **Rehearse on the copy (recommended):** in the copy, **Extensions → Apps Script**, paste the new `Code.gs` and `Index.html`, choose `setup` and **Run**. Then **Deploy → Test deployments → Web app** and open the URL. Check the bookings, Players list and Settings look right.
 3. **Upgrade the real sheet:** paste the same code into the real sheet's Apps Script, **Run** `setup`, check it, then **Deploy → Manage deployments → Edit → Version: New version → Deploy**. The link stays the same.
-4. **Tidy up:** check the Players list for duplicates or nicknames and rename where needed; set **Free to book from** for anyone banned. Delete **Bookers** and **Bookings (before players)** once you're happy.
+4. **Tidy up:** check the Players list for duplicates or nicknames and rename where needed; use **Mark as banned** for anyone banned. Delete **Bookers** and **Bookings (before players)** once you're happy.
 
 If anything looks wrong, the copy from step 1 has everything as it was.
 
 ## Editing the sheet by hand
 
-**Players**: ID | Name | Booker | Free to book from | Ban note. **Free to book from** is a date, or `Banned` for a club ban with no end date yet. Leave ID blank on rows you add; the app fills it in. Put `Yes` under Booker for bookers. **Free to book from** is the date the club says a banned player can book again, as `yyyy-mm-dd`; it replaces the worked-out ban. (Earlier versions called this column "Banned until" or "Ban ends"; it's renamed on first load.)
+**Players**: ID | Name | Booker | Free to book from | Ban note. Leave ID blank on rows you add; the app fills it in. Put `Yes` under Booker for bookers. **Free to book from** is the date the club says a banned player can book again, as `yyyy-mm-dd`, or `Banned` for a club ban with no end date yet; it replaces the worked-out ban. (Earlier versions called this column "Banned until" or "Ban ends"; it's renamed on first load.)
 
 **Bookings**: Date | Court | Start | Finish | Minutes | Status | Booker | Players | Booker name | Player names | Updated | Updated by | ID
 
@@ -213,7 +222,7 @@ If anything looks wrong, the copy from step 1 has everything as it was.
 
 **Sign-ups**: Date | Names | Count | Updated | Updated by | Poll names. **Names** are the people added by hand and **Poll names** those from the WhatsApp poll, one per line in each. Count (everyone on either list, once) is filled in by the app.
 
-**Black marks**: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note | Player name | Updated | Updated by. Player is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. Reason is `No-show`, `Late`, `System fault` or `Other`; Status is `Active`, `Disputed` or `Cleared`.
+**Black marks**: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note | Player name | Updated | Updated by. Player is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. Reason is `No-show`, `Late`, `System fault` or `Other`; Status is `Active`, `Disputed` or `Cleared`. The app now writes everything to **Note**; an older **Status note** is shown after it.
 
 ## Deployments
 
