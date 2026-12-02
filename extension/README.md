@@ -1,6 +1,6 @@
 # Eggstension: WhatsApp poll → Breakfast Tennis app
 
-A small browser extension for Chrome, Edge and Firefox (listed in the browser as "Eggstension for Breakfast Tennis"). It reads who voted for each option in the weekly WhatsApp poll ("Breakfast tennis W/C 23", with options "Wednesday 6.30-8am", "Friday 6.30-8am" and "Sunday 7-8.30/9am"). It then opens the Breakfast Tennis app with those names filled into each session's **From the WhatsApp poll** box. You check the names and tap **Save sign-ups** as usual.
+A small browser extension for Chrome, Edge and Firefox (listed in the browser as "Eggstension for Breakfast Tennis"). It reads who voted for each option in the weekly WhatsApp poll ("Breakfast tennis W/C 23", with options "Wednesday 6.30-8am", "Friday 6.30-8am" and "Sunday 7-8.30/9am"). It then opens the Breakfast Tennis app with those names put into each session's **From the WhatsApp poll** box, where they're saved straight away (with **Undo**).
 
 It only reads the page. It never sends anything in WhatsApp, and it doesn't write to the sheet itself: saving happens in the app, signed in as you, so **Updated by** still records who saved.
 
@@ -23,9 +23,9 @@ It only reads the page. It never sends anything in WhatsApp, and it doesn't writ
 
 1. In WhatsApp Web, open the group, find the week's poll and click **View votes**.
 2. If an option has a long list, scroll it to the bottom (or click **See all**) so every name is on screen.
-3. Click Eggstension, then **Capture votes**. It shows each session with its count and names.
-4. Untick any sessions you don't want to send, then click **Open in the app**.
-5. In the app, check the names in each session's **From the WhatsApp poll** box, use **+ Add** for anyone new to the Players list, and tap **Save sign-ups**.
+3. Click Eggstension. If the votes are open, it captures them straight away and shows each session with its count and names. Otherwise it says what to do: open WhatsApp Web, or open the poll's View votes (then tap **Capture votes**).
+4. Untick any sessions you don't want to send (an option with no votes starts unticked, so it can't empty that session's names), then click **Open in the app**.
+5. In the app the names are saved to each session straight away; tap **Undo** on the message if they went to the wrong place. Tap any name with "?" to say which player it is, or add them as a new player.
 
 The week comes from the poll's title: "W/C 23" means the week starting Monday the 23rd. A poll without a W/C goes to the current week. Options are matched to sessions by the day they start with.
 

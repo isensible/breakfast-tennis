@@ -16,9 +16,13 @@
     lines.forEach(function (raw) {
       var line = raw.replace(/[‎‏‪-‮]/g, "").trim();
       if (!line) return;
-      if (labels.indexOf(line) !== -1) {
-        cur = options.filter(function (o) { return o.label === line; })[0];
-        if (!cur) { cur = { label: line, names: [], expected: null }; options.push(cur); }
+      // An option heading, possibly run together with its count ("Wednesday 6.30-8am3 votes").
+      var label = labels.filter(function (l) { return line === l || line.indexOf(l) === 0; })[0];
+      if (label) {
+        cur = options.filter(function (o) { return o.label === label; })[0];
+        if (!cur) { cur = { label: label, names: [], expected: null }; options.push(cur); }
+        var c = line.slice(label.length).match(/^\s*(\d+)\s*votes?$/i);
+        if (c && cur.expected == null) cur.expected = Number(c[1]);
         return;
       }
       if (!cur) return;
@@ -26,6 +30,7 @@
       if (count) { if (!cur.names.length && cur.expected == null) cur.expected = Number(count[1]); return; }
       if (NOISE.test(line) || TIMESTAMP.test(line)) return;
       var name = line.replace(TRAILING_TIMESTAMP, "").trim();
+      if (!PHONE.test(name)) name = name.replace(/\s*\+?\d[\d\s()-]{6,}$/, "").trim();   // "~ Bob+44 7700 …" on one line
       if (!name || name.length > 60 || cur.names.indexOf(name) !== -1) return;
       // Someone who isn't in your contacts shows as a phone number plus "~Their name": keep one, the name.
       var last = cur.names[cur.names.length - 1] || "";
@@ -74,7 +79,8 @@
     for (var i = 0; i < 6 && box.parentElement; i++) box = box.parentElement;
   }
 
-  var labels = optionEls.map(function (el) { return leafText(el); });
+  // An option's text without a vote count run on after it ("Wednesday 6.30-8am4 votes").
+  var labels = optionEls.map(function (el) { return leafText(el).replace(/\s*\d+\s*votes?$/i, ""); });
   var options = parse((box.innerText || "").split("\n"), labels);
 
   var titleEl = leaves.filter(function (el) { return /w\s*\/\s*c/i.test(leafText(el)); })[0];
