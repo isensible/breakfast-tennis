@@ -48,6 +48,9 @@ h1 .logo { width: 1.25em; height: 1.25em; margin-right: .3em; flex: none; }
 .tabs button[aria-selected="true"] { background: var(--court); color: var(--court-ink); }
 
 .status { font-size: .88rem; padding: 8px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); }
+.status.update { background: var(--court-soft); color: var(--court); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.status.update a { color: inherit; font-weight: 700; }
+.foot { color: var(--muted); font-size: .8rem; text-align: center; font-variant-numeric: tabular-nums; }
 
 .weeknav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .weeknav .label { font-family: var(--display); font-weight: 600; font-size: 1.35rem; letter-spacing: .02em; }
@@ -215,6 +218,8 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .standing li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .standing li b { font-weight: 600; }
 .standing li span { color: var(--muted); font-size: .88rem; }
+.standing li .linklike { font-size: .85rem; margin-left: auto; }
+.marks-head .actions { flex-wrap: wrap; }
 .standing.banned li span { color: var(--warn); }
 .marks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
 .marks button { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 10px;
@@ -229,11 +234,15 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .pill.disputed { background: var(--court-soft); color: var(--court); }
 .pill.cleared { border: 1px solid var(--line); color: var(--muted); }
 .pill.spent { border: 1px solid var(--warn); color: var(--warn); }
-/* Sign-ups pasted from the WhatsApp poll */
+/* Sign-ups: names from the WhatsApp poll, plus names added by hand */
 .att.signups summary .att-sum .bad { color: var(--warn); font-weight: 600; }
 .att.signups summary .att-sum .ok { color: var(--court); font-weight: 600; }
 .sign-area { width: 100%; min-height: 7.5em; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--bg); font: inherit; line-height: 1.4; }
+.sign-area.short { min-height: 4.5em; }
+.flabel-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.flabel-row .linklike { font-size: .85rem; padding: 4px 0; }
+.flabel-links { display: inline-flex; gap: 16px; }
 .sign-figures { display: flex; flex-wrap: wrap; gap: 8px 22px; font-variant-numeric: tabular-nums; }
 .sign-figures div { display: grid; }
 .sign-figures b { font-family: var(--display); font-size: 1.6rem; line-height: 1; }
@@ -245,6 +254,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .names span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: var(--court-soft); font-size: .86rem; }
 .names span.unknown { background: none; border: 1px dashed var(--muted); }
 .names button { border: 0; background: none; padding: 0 0 0 2px; color: var(--court); font-weight: 700; font-size: .86rem; }
+.names select.match { border: 0; background: none; padding: 0 0 0 4px; color: var(--court); font-weight: 700; font-size: .86rem; max-width: 7.5em; cursor: pointer; }
+.people .aka { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.sign-copy { width: 100%; min-height: 6em; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font: inherit; line-height: 1.4; }
 .banwarn { color: var(--muted); font-size: .9rem; margin: 0; }
 .preview { margin: 0; font-weight: 600; }
 .preview.bad { color: var(--warn); }
@@ -253,7 +265,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .people .editlabel { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); }
 </style>
 </head>
-<body data-viewer="<?= viewer ?>">
+<body data-viewer="<?= viewer ?>" data-version="<?= version ?>" data-url="<?= appUrl ?>">
 <div class="wrap">
   <header class="top">
     <div>
@@ -267,6 +279,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   </header>
 
   <div id="status" class="status">Loading bookings…</div>
+  <div id="update" class="status update" hidden></div>
 
   <section id="view-sessions" class="stack">
     <div id="attention" class="attention" hidden></div>
@@ -296,6 +309,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       <ul class="people" id="people"></ul>
     </div>
   </section>
+  <footer class="foot" id="foot"></footer>
 </div>
 
 <div id="sheetwrap" hidden></div>
@@ -311,16 +325,20 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 
   var S = {
     loaded: false, busy: false, today: null, skew: 0,
-    players: [], byId: {},
+    players: [], byId: {}, me: "",
+    aliases: [],       // {alias, playerId, by}: by is the admin's email ('' = everyone)
+    alias: {},         // lower-case alias -> [{player, by}]
     bookings: [],      // {id, date, court, start, end, minutes, status, bookerId, opponentIds, startsAt}
     marks: [],         // black marks: {id, date, playerId, reason, sessionDate, bookingId, note, status, statusNote}
     standing: {},      // per player: {bans: [{from, to, source, markIds}], banned, counting, nextDropOff, atRisk}
     mark: null,        // black mark being added or edited
-    signups: {},       // date -> names pasted from the WhatsApp poll (saved)
-    signDraft: {},     // date -> text being edited, not saved yet
+    signups: {},       // date -> {poll: [names from the WhatsApp poll], names: [names added by hand]} (saved)
+    signDraft: {},     // date -> {poll?: text, names?: text} being edited, not saved yet
     openSign: {},
+    copyOpen: {},      // date -> the copyable list is showing
     showCleared: false,
     weekStart: mondayOf(new Date()),
+    ban: null,         // club ban being set ("Mark as banned")
     tab: "sessions", edit: null, query: "", renaming: null, confirmRemove: null
   };
 
@@ -349,7 +367,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var toastTimer;
-  function toast(msg) { var t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2800); }
+  function toast(msg, ms) { var t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 2800); }
   function setStatus(msg) { var s = $("status"); s.textContent = msg || ""; s.hidden = !msg; }
   function call(fn, arg) {
     return new Promise(function (res, rej) {
@@ -364,6 +382,8 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   function daysApart(a, b) { return Math.round((parse(b) - parse(a)) / 86400000); }
   function plusDays(dateStr, n) { return ymd(addDays(parse(dateStr), n)); }
   function rule() { return CFG.ban || { marks: 3, periodDays: 90, banDays: 30 }; }
+  // How a ban ends, in a few words: "free 19 Dec", or "no end date" for a club ban without one yet.
+  function banEnd(b) { return b.open ? "no end date" : "free " + fmt(b.freeFrom); }
 
   // ---------- bans ----------
   // The ban (worked out from marks, or set by hand) covering a date, or null.
@@ -460,13 +480,20 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     applyConfig(data.config);
     S.players = data.players;
     S.byId = {}; S.players.forEach(function (p) { S.byId[p.id] = p; });
+    S.me = data.me || "";
+    S.aliases = (data.aliases || []).filter(function (a) { return S.byId[a.playerId]; });
+    S.alias = {}; S.aliases.forEach(function (a) { var k = a.alias.toLowerCase(); (S.alias[k] = S.alias[k] || []).push({ player: S.byId[a.playerId], by: a.by }); });
     S.bookings = data.bookings;
     S.marks = data.marks || [];
     S.standing = data.standing || {};
-    S.signups = {}; (data.signups || []).forEach(function (x) { S.signups[x.date] = x.names; });
-    if (!S.loaded) { S.loaded = true; S.weekStart = mondayOf(parse(data.today)); }
+    S.signups = {}; (data.signups || []).forEach(function (x) { S.signups[x.date] = { poll: x.poll || [], names: x.names || [] }; });
+    var first = !S.loaded;
+    if (first) { S.loaded = true; S.weekStart = mondayOf(parse(data.today)); }
+    S.extVersion = data.extensionVersion || "";
+    checkVersion(data.version);
     setStatus("");
     render();
+    if (first) takePoll();
   }
   function load() {
     return call("getData").then(apply).catch(function (e) {
@@ -488,6 +515,91 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       S.busy = false; apply(data); if (okMsg) toast(okMsg);
     }).catch(function (e) {
       S.busy = false; toast(errMsg(e)); load();
+    });
+  }
+
+  // ---------- versions ----------
+  // The page knows the version it was loaded with; every load from the server says the version now
+  // deployed. When they differ, someone has deployed a new version, so offer a reload.
+  var PAGE_VERSION = document.body.getAttribute("data-version") || "";
+  var notices = { app: "", ext: "" };
+  // -1, 0 or 1 comparing "1.2.0"-style versions; a missing version counts as oldest.
+  function compareVersions(a, b) {
+    var x = String(a || "0").split(".").map(Number), y = String(b || "0").split(".").map(Number);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var d = (x[i] || 0) - (y[i] || 0);
+      if (d) return d < 0 ? -1 : 1;
+    }
+    return 0;
+  }
+  function showNotices() {
+    var el = $("update"), html = [notices.app, notices.ext].filter(Boolean).join(" ");
+    el.innerHTML = html; el.hidden = !html;
+  }
+  function checkVersion(serverVersion) {
+    $("foot").textContent = "Breakfast Tennis v" + (PAGE_VERSION || "?");
+    if (serverVersion && PAGE_VERSION && serverVersion !== PAGE_VERSION) {
+      var url = document.body.getAttribute("data-url") || "";
+      notices.app = "<span>A new version of the app (v" + esc(serverVersion) + ") is available.</span>" +
+        (url ? '<a href="' + esc(url) + '" target="_top">Reload</a>' : "<span>Reload the page to get it.</span>");
+    } else notices.app = "";
+    showNotices();
+  }
+  // poll.v is the version of Eggstension that sent the names (missing before 1.1.0).
+  function checkExtension(v) {
+    if (S.extVersion && compareVersions(v, S.extVersion) < 0) {
+      notices.ext = "<span>Eggstension " + (v ? "v" + esc(v) : "") + " is out of date: v" + esc(S.extVersion) +
+        " is available. Update it from the extension folder in the Breakfast Tennis project.</span>";
+    } else notices.ext = "";
+    showNotices();
+  }
+
+  // ---------- names sent by the Eggstension browser extension ----------
+  // The extension opens the app with #poll=<JSON {title, options: [{label, names}]}>. Each option goes to
+  // the session whose day it starts with ("Wednesday 6.30-8am" → Wednesday), in the week the title's
+  // "W/C 23" names (the nearby Monday that's the 23rd), or this week if the title has no W/C.
+  // The names fill that session's "From the WhatsApp poll" box as unsaved changes, to check and save.
+  function pollWeek(title) {
+    var base = mondayOf(todayDate()), m = String(title || "").match(/w\s*\/?\s*c\.?\s*(\d{1,2})(?:st|nd|rd|th)?\b/i);
+    if (!m) return base;
+    var day = Number(m[1]);
+    for (var k = 0; k <= 3; k++) {
+      var later = addDays(base, 7 * k), earlier = addDays(base, -7 * k);
+      if (later.getDate() === day) return later;
+      if (earlier.getDate() === day) return earlier;
+    }
+    return base;
+  }
+  function dayOfLabel(label) {
+    var t = String(label || "").trim().toLowerCase();
+    for (var i = 0; i < 7; i++) if (t.indexOf(DAY[i].toLowerCase()) === 0) return i;
+    return -1;
+  }
+  function takePoll() {
+    if (!(window.google && google.script && google.script.url)) return;
+    google.script.url.getLocation(function (loc) {
+      var h = String((loc && loc.hash) || "");
+      if (h.indexOf("poll=") !== 0) return;
+      var raw = h.slice(5), poll = null;
+      try { poll = JSON.parse(decodeURIComponent(raw)); } catch (e) { try { poll = JSON.parse(raw); } catch (e2) { poll = null; } }
+      try { google.script.history.replace(null, {}, ""); } catch (e) { /* only stops a reload filling the boxes again */ }
+      if (!poll || !poll.options) { toast("Couldn't read the names from the poll."); return; }
+      checkExtension(poll.v);
+      var ws = pollWeek(poll.title), filled = [], skipped = [];
+      poll.options.forEach(function (o) {
+        var dow = dayOfLabel(o.label);
+        if (dow < 0 || !SESSIONS[dow]) { skipped.push(o.label); return; }
+        var date = ymd(addDays(ws, dow === 0 ? 6 : dow - 1));
+        var names = resolvedNames((o.names || []).join("\n"));
+        S.signDraft[date] = S.signDraft[date] || {};
+        S.signDraft[date].poll = names.join("\n");
+        S.openSign[date] = true;
+        filled.push(DAY[dow] + " " + names.length);
+      });
+      S.weekStart = ws; S.tab = "sessions"; render();
+      var msg = filled.length ? "From the poll: " + filled.join(", ") + ". Check the names, then Save sign-ups." : "No sessions matched the poll's options.";
+      if (skipped.length) msg += " Not matched: " + skipped.join(", ") + ".";
+      toast(msg, 7000);
     });
   }
 
@@ -571,7 +683,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
           '<button class="add" data-date="' + date + '" data-court="' + c + '" aria-label="Add a booking on court ' + c + '"' + (locked ? ' disabled' : '') + '>+</button></div>');
       }
       var booked = periodCourts(date, s);   // courts booked for the whole of each period
-      if (courtsFit(parseNames(signText(date)).length, booked).cls === "bad") shortSessions++;
+      if (courtsFit(allNames(date).length, booked).cls === "bad") shortSessions++;
 
       var past = Date.now() > new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, Math.max(s.end, a1)).getTime();
       var chip = "";
@@ -591,10 +703,50 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     $("tally").textContent = shortSessions ? plural(shortSessions, "session") + " short of courts" : "";
   }
 
+  // Text copied from WhatsApp's "View votes" screen (e.g. from a screenshot on a phone) has more than
+  // names in it: vote counts, when each vote was cast, the day headings, the phone number under a
+  // "~name", and scraps of the phone's status bar. Keep just the names. A voter shown only as a
+  // phone number is kept, so they still count.
+  var PHONE_RE = /^\+?[\d\s()-]{7,}$/;
+  function dropPollNoise(lines) {
+    var out = [], afterTilde = false;
+    lines.forEach(function (raw) {
+      var l = raw.replace(/[\u200e\u200f\u202a-\u202e]/g, "").trim();
+      if (!l) return;
+      if (/^\d+\s+votes?$/i.test(l) || /^(poll votes|view votes|poll details|see all|view all|votes?)$/i.test(l)) return;
+      // When a vote was cast: "yesterday 18:11", "22/11/2026 11:38", "Wednesday at 07:02", "18:11".
+      if (/^(?:(?:today|yesterday|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)\s*(?:at\s*)?|\d{1,2}\/\d{1,2}\/\d{2,4},?\s*(?:at\s*)?)?\d{1,2}:\d{2}\s*(?:[ap]\.?m\.?)?$/i.test(l)) return;
+      // A poll option heading: a day followed by times, e.g. "Sunday 7-8.30/9am".
+      if (/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*\d/i.test(l)) return;
+      if (PHONE_RE.test(l)) { if (!afterTilde) out.push(l); afterTilde = false; return; }
+      if (!/[a-z]/i.test(l)) return;                     // status-bar scraps like "11:31%" or "0000"
+      l = l.replace(/\s+\+?\d[\d\s()-]{6,}$/, "");      // "~ Andy Mac +44 7842 …" on one line
+      afterTilde = /^~/.test(l);
+      out.push(l);
+    });
+    return out;
+  }
+  // Pasted poll text split by its day headings: [{dow, text}]. Text before any heading is under dow -1.
+  // Used when the whole View votes text, covering several days, is pasted into one session's box.
+  function splitPoll(text) {
+    var sections = [], cur = null;
+    String(text || "").split(/\r?\n/).forEach(function (raw) {
+      var l = raw.trim(), dow = dayOfLabel(l);
+      if (dow >= 0 && /\d/.test(l) && !/^\S+\s+(?:at\s+)?\d{1,2}:\d{2}$/i.test(l)) {
+        cur = sections.filter(function (x) { return x.dow === dow; })[0];
+        if (!cur) { cur = { dow: dow, text: "" }; sections.push(cur); }
+        return;
+      }
+      if (!cur) { cur = { dow: -1, text: "" }; sections.push(cur); }
+      cur.text += raw + "\n";
+    });
+    return sections;
+  }
+
   // Same rules as the server's parseNames_: one name per line (or a comma list on one line),
   // list markers and WhatsApp chat prefixes stripped, blanks and repeats dropped.
   function parseNames(text) {
-    var lines = String(text || "").split(/\r?\n/);
+    var lines = dropPollNoise(String(text || "").split(/\r?\n/));
     if (lines.filter(function (l) { return l.trim(); }).length === 1 && lines.join("").indexOf(",") !== -1) lines = lines.join("").split(",");
     var seen = {}, out = [];
     lines.forEach(function (l) {
@@ -603,7 +755,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       var colon = x.indexOf(":");
       if (colon > 0 && colon < 40 && /\[|\d{1,2}:\d{2}/.test(l)) x = x.slice(0, colon);
       x = x.replace(/^\s*(?:\d{1,3}[.)]|[-•*~·–—>])\s*/, "");
-      x = x.replace(/\s*\((?:you|me)\)\s*$/i, "").replace(/[‎‏‪-‮]/g, "");
+      x = x.replace(/\s*\((?:you|me)\)\s*$/i, "").replace(/[\u200e\u200f\u202a-\u202e]/g, "");
       x = x.trim().replace(/\s+/g, " ");
       if (!x || x.length > 60) return;
       var k = x.toLowerCase();
@@ -615,6 +767,50 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   function playerByName(name) {
     var k = name.toLowerCase();
     return S.players.filter(function (p) { return p.name.toLowerCase() === k; })[0] || null;
+  }
+  // Each admin has their own aliases (usually their contacts' names). A sign-up name means, in order:
+  // the player with that name; the player you gave that alias; the player everyone's aliases agree on.
+  // Otherwise (admins' aliases point at different players, none of them yours) it's left for you to pick.
+  function aliasPlayers(n) {
+    var seen = {}, out = [];
+    (S.alias[n.toLowerCase()] || []).forEach(function (x) { if (!seen[x.player.id]) { seen[x.player.id] = true; out.push(x.player); } });
+    return out;
+  }
+  // "You" (your own vote, as WhatsApp shows it) is a different person for each admin: only your own alias counts.
+  function isYou(n) { return /^you$/i.test(String(n).trim()); }
+  function resolveName(n) {
+    if (playerByName(n)) return n;
+    var list = S.alias[n.toLowerCase()] || [];
+    var mine = list.filter(function (x) { return x.by && x.by === S.me; })[0];
+    if (mine) return mine.player.name;
+    if (isYou(n)) return n;
+    var ps = aliasPlayers(n);
+    return ps.length === 1 ? ps[0].name : n;
+  }
+  // The players a name could be, when the aliases disagree; otherwise [].
+  function aliasClash(n) {
+    if (resolveName(n) !== n || playerByName(n) || isYou(n)) return [];
+    var ps = aliasPlayers(n);
+    return ps.length > 1 ? ps : [];
+  }
+  function byLabel(by) { return !by ? "everyone" : by === S.me ? "you" : by.split("@")[0]; }
+  function myAliases(pid) { return S.aliases.filter(function (a) { return a.playerId === pid && a.by && a.by === S.me; }).map(function (a) { return a.alias; }); }
+  // Swap a name for a player's name in both of a session's boxes (an unsaved change, like any edit).
+  function replaceInDraft(date, raw, name) {
+    var k = raw.toLowerCase();
+    S.signDraft[date] = S.signDraft[date] || {};
+    ["poll", "names"].forEach(function (kind) {
+      var list = parseNames(signText(date, kind));
+      if (list.some(function (n) { return n.toLowerCase() === k; })) {
+        S.signDraft[date][kind] = list.map(function (n) { return n.toLowerCase() === k ? name : n; }).join("\n");
+      }
+    });
+  }
+  // Names from a box, aliases swapped for player names, each once.
+  function resolvedNames(text) {
+    var seen = {}, out = [];
+    parseNames(text).map(resolveName).forEach(function (n) { var k = n.toLowerCase(); if (!seen[k]) { seen[k] = true; out.push(n); } });
+    return out;
   }
   // Courts needed for n players, and how that compares with the courts booked.
   // Courts needed = players ÷ players per court, rounded up.
@@ -652,40 +848,115 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     }
     return { min: min, label: same ? String(pc[0]) : pc.join(" / "), same: same, m: m, verdict: verdict, cls: m.cls };
   }
-  function signText(date) {
-    return S.signDraft[date] != null ? S.signDraft[date] : (S.signups[date] || []).join("\n");
+  // A session's sign-ups are two lists: kind "poll" (from the WhatsApp poll, replaced each time it's
+  // captured) and kind "names" (added by hand, for people who don't use the poll).
+  function savedText(date, kind) { return ((S.signups[date] || {})[kind] || []).join("\n"); }
+  function signText(date, kind) {
+    var d = S.signDraft[date];
+    return d && d[kind] != null ? d[kind] : savedText(date, kind);
+  }
+  function signDirty(date) {
+    return ["poll", "names"].some(function (k) { return signText(date, k) !== savedText(date, k); });
+  }
+  // Everyone signed up: the poll names, then those added by hand, each once.
+  function allNames(date) {
+    var seen = {}, out = [];
+    resolvedNames(signText(date, "poll")).concat(resolvedNames(signText(date, "names"))).forEach(function (n) {
+      var k = n.toLowerCase(); if (!seen[k]) { seen[k] = true; out.push(n); }
+    });
+    return out;
+  }
+  // The list to post in the WhatsApp group.
+  function copyText(date) {
+    var d = parse(date), s = SESSIONS[d.getDay()], names = allNames(date);
+    return "Breakfast Tennis " + short(d) + " " + hm(s.start) + "–" + hm(s.end) + "\n" +
+      names.map(function (n, i) { return (i + 1) + ". " + n; }).join("\n") +
+      (names.length ? "\n" : "") + "(" + plural(names.length, "player") + ")";
+  }
+  // extra: added to the message, e.g. " and saved".
+  function copyToClipboard(text, fallbackEl, extra) {
+    extra = extra || "";
+    function manual() {
+      if (fallbackEl) { fallbackEl.focus(); fallbackEl.select(); }
+      try { if (document.execCommand("copy")) { toast("List copied" + extra); return; } } catch (e) {}
+      toast("Select the list and copy it" + (extra ? " (it’s" + extra + ")" : ""), 5000);
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast("List copied" + extra); }, manual);
+      else manual();
+    } catch (e) { manual(); }
+  }
+  // Save a session's sign-ups. okMsg overrides the usual message; "" shows none.
+  function saveSignupsNow(date, okMsg) {
+    if (hasYou(date)) { S.openSign[date] = true; renderSessions(); toast(YOU_MSG, 6000); return false; }
+    var poll = resolvedNames(signText(date, "poll")), manual = resolvedNames(signText(date, "names"));
+    S.signups[date] = { poll: poll, names: manual }; delete S.signDraft[date];
+    var total = allNames(date).length;
+    renderSessions();
+    write("saveSignups", { date: date, text: manual.join("\n"), pollText: poll.join("\n") },
+      okMsg != null ? okMsg : total ? plural(total, "sign-up") + " saved" : "Sign-ups cleared");
+    return true;
   }
   function signResults(date, booked) {
-    var names = parseNames(signText(date)), f = courtsFit(names.length, booked), m = f.m;
-    return '<div class="sign-figures"><div><b>' + names.length + '</b><span>signed up</span></div>' +
+    var names = allNames(date), f = courtsFit(names.length, booked), m = f.m;
+    var fromPoll = resolvedNames(signText(date, "poll")).map(function (n) { return n.toLowerCase(); });
+    var matchOptions = '<option value="">Match…</option>' + S.players.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join("");
+    var byHand = names.filter(function (n) { return fromPoll.indexOf(n.toLowerCase()) === -1; }).length;
+    return '<div class="sign-figures"><div><b>' + names.length + '</b><span>signed up' + (byHand ? ' (' + byHand + ' by hand)' : '') + '</span></div>' +
       '<div><b>' + m.need + '</b><span>courts needed</span></div>' +
       '<div><b>' + f.label + '</b><span>' + (f.same ? 'booked' : 'booked per period') + '</span></div></div>' +
       (f.verdict ? '<p class="sign-verdict ' + f.cls + '">' + esc(f.verdict) + '</p>' : '') +
+      (names.some(isYou) ? '<p class="sign-verdict bad">Pick who “You” is before saving or copying</p>' : '') +
+      (clashCount(names) - (names.some(isYou) ? 1 : 0) > 0 ? '<p class="sign-verdict bad">' + plural(clashCount(names) - (names.some(isYou) ? 1 : 0), "name") + ' could be more than one player: pick who</p>' : '') +
       (names.length ? '<div class="names">' + names.map(function (n) {
+        if (isYou(n)) {
+          return '<span class="unknown clash" title="Your own vote. Pick yourself once and it’s recognised for you from then on.">You' +
+            '<select class="match" data-act="sign-match" data-name="' + esc(n) + '" data-date="' + date + '" aria-label="Who are you?">' +
+            '<option value="">Who are you?</option>' + S.players.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join("") + '</select></span>';
+        }
+        var clash = aliasClash(n);
+        if (clash.length) {
+          var ids = clash.map(function (p) { return p.id; });
+          return '<span class="unknown clash" title="Other admins use ' + esc(n) + ' for ' + esc(clash.map(function (p) { return p.name; }).join(" and ")) + '. Pick who it is for you.">' + esc(n) + '?' +
+            '<select class="match" data-act="sign-match" data-name="' + esc(n) + '" data-date="' + date + '" aria-label="Which player is ' + esc(n) + '?">' +
+            '<option value="">Which?</option>' + clash.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join("") +
+            '<optgroup label="Someone else">' + S.players.filter(function (p) { return ids.indexOf(p.id) === -1; })
+              .map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join("") + '</optgroup></select></span>';
+        }
         return playerByName(n) ? '<span>' + esc(n) + '</span>'
-          : '<span class="unknown" title="Not on the Players list">' + esc(n) + '<button type="button" data-act="sign-addplayer" data-name="' + esc(n) + '" aria-label="Add ' + esc(n) + ' to the Players list">+ Add</button></span>';
+          : '<span class="unknown" title="Not on the Players list">' + esc(n) + '<button type="button" data-act="sign-addplayer" data-name="' + esc(n) + '" aria-label="Add ' + esc(n) + ' to the Players list">+ Add</button>' +
+            (S.players.length ? '<select class="match" data-act="sign-match" data-name="' + esc(n) + '" data-date="' + date + '" aria-label="' + esc(n) + ' is which player?" title="Who is this? Picking a player remembers this name for next time.">' + matchOptions + '</select>' : '') + '</span>';
       }).join("") + '</div>' : '') +
-      '';
+      (S.copyOpen[date] ? '<textarea class="sign-copy" id="signcopy-' + date + '" readonly aria-label="List to post in the WhatsApp group">' + esc(copyText(date)) + '</textarea>' : '');
   }
+  function clashCount(names) { return names.filter(function (n) { return aliasClash(n).length || isYou(n); }).length; }
+  function hasYou(date) { return allNames(date).some(isYou); }
+  var YOU_MSG = "First pick who “You” is (that’s you): other admins would read it as themselves.";
   function signSummary(date) {
-    var n = parseNames(signText(date)).length;
-    return n ? plural(n, "name") : "None yet";
+    var names = allNames(date), c = clashCount(names);
+    return names.length ? plural(names.length, "name") + (c ? ' · <span class="bad">' + c + ' to check</span>' : '') : "None yet";
   }
   // Session header: players signed up against courts booked in each period, and whether that's enough.
   function headCount(date, booked) {
-    var players = parseNames(signText(date)).length, f = courtsFit(players, booked);
+    var players = allNames(date).length, f = courtsFit(players, booked);
     return (players ? '<span class="key"><b>' + players + '</b> ' + (players === 1 ? 'player' : 'players') + '</span>' : '<span class="key">No sign-ups</span>') +
       '<span class="key" title="' + (f.same ? '' : 'Courts booked in each period') + '"><b>' + f.label + '</b> ' + (f.same && f.min === 1 ? 'court' : 'courts') + '</span>' +
       (f.verdict ? '<span class="key verdict ' + f.cls + '">' + esc(f.verdict) + '</span>' : '');
   }
   function renderSignups(date, booked) {
-    var dirty = S.signDraft[date] != null && S.signDraft[date] !== (S.signups[date] || []).join("\n");
+    var dirty = signDirty(date);
     return '<details class="att signups" data-sign="' + date + '" data-booked="' + booked.join(",") + '"' + (S.openSign[date] ? ' open' : '') + '>' +
       '<summary><span class="att-title">Sign-ups</span><span class="att-sum" id="signsum-' + date + '">' + signSummary(date) + '</span></summary><div class="att-body">' +
-      '<textarea class="sign-area" id="sign-' + date + '" data-date="' + date + '" aria-label="Names from the WhatsApp poll, one per line" placeholder="Paste names from the WhatsApp poll">' + esc(signText(date)) + '</textarea>' +
+      '<div class="field"><div class="flabel-row"><label class="flabel" for="signpoll-' + date + '">From the WhatsApp poll</label>' +
+      '<span class="flabel-links"><button type="button" class="linklike" data-act="sign-paste" data-date="' + date + '" title="Replace the names with what you copied">Paste</button>' +
+      (signText(date, "poll").trim() ? '<button type="button" class="linklike" data-act="sign-clear" data-date="' + date + '">Clear</button>' : '') + '</span></div>' +
+      '<textarea class="sign-area" id="signpoll-' + date + '" data-date="' + date + '" data-kind="poll" placeholder="Capture with Eggstension, or paste the names or the text of the poll’s View votes screen (e.g. copied from a screenshot)">' + esc(signText(date, "poll")) + '</textarea></div>' +
+      '<div class="field"><label class="flabel" for="sign-' + date + '">Added by hand</label>' +
+      '<textarea class="sign-area short" id="sign-' + date + '" data-date="' + date + '" data-kind="names" placeholder="People not on the poll, one per line">' + esc(signText(date, "names")) + '</textarea></div>' +
       '<div id="signres-' + date + '">' + signResults(date, booked) + '</div>' +
       '<div class="att-foot"><button type="button" class="btn primary" data-act="sign-save" data-date="' + date + '"' + (dirty ? '' : ' disabled') + ' id="signsave-' + date + '">Save sign-ups</button>' +
-      (dirty ? '<button type="button" class="btn" data-act="sign-revert" data-date="' + date + '">Undo changes</button>' : '') + '</div>' +
+      (dirty ? '<button type="button" class="btn" data-act="sign-revert" data-date="' + date + '">Undo changes</button>' : '') +
+      '<button type="button" class="btn" data-act="sign-copy" data-date="' + date + '" id="signcopybtn-' + date + '">' + (dirty ? 'Save and copy list' : 'Copy list') + '</button></div>' +
       '</div></details>';
   }
 
@@ -704,12 +975,15 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 
     var ruleText = r.marks > 0 ? r.marks + ' in ' + r.periodDays + ' days = ' + r.banDays + '-day ban' : 'Ban calculation off';
     var html = '<div class="marks-head"><div><h2>Black marks</h2><p class="sub">' + ruleText + '</p></div>' +
-      '<button type="button" class="btn primary" data-act="mark-new">Add black mark</button></div>';
+      '<div class="actions"><button type="button" class="btn" data-act="ban-new">Mark as banned</button>' +
+      '<button type="button" class="btn primary" data-act="mark-new">Add black mark</button></div></div>';
     if (bannedNow.length || atRisk.length) {
       html += '<div class="standings">';
       if (bannedNow.length) html += '<div class="standing banned"><h3>Banned</h3><ul>' + bannedNow.map(function (x) {
         var b = x.st.banned, starts = b.from && b.from > (S.today || '');
-        return '<li><b>' + esc(x.p.name) + '</b><span>' + (starts ? 'from ' + fmt(b.from) + ' · ' : '') + 'free ' + fmt(b.freeFrom) + (b.source === 'manual' ? ' (club)' : '') + '</span></li>';
+        return '<li><b>' + esc(x.p.name) + '</b><span>' + (starts ? 'from ' + fmt(b.from) + ' · ' : '') + banEnd(b) + '</span>' +
+          (b.note ? '<span>' + esc(b.note) + '</span>' : '') +
+          '<button type="button" class="linklike" data-act="ban-open" data-pid="' + esc(x.p.id) + '">' + (b.source === 'manual' ? 'Change' : 'Set club ban') + '</button></li>';
       }).join("") + '</ul></div>';
       if (atRisk.length) html += '<div class="standing risk"><h3>One from a ban</h3><ul>' + atRisk.map(function (x) {
         return '<li><b>' + esc(x.p.name) + '</b><span>' + x.st.counting.length + ' of ' + r.marks + (x.st.nextDropOff ? ' until ' + fmt(x.st.nextDropOff) : '') + '</span></li>';
@@ -743,7 +1017,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var r = rule();
 
     var q = S.query.trim().toLowerCase();
-    var list = S.players.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) !== -1 || p.id.toLowerCase() === q; });
+    var list = S.players.filter(function (p) {
+      return !q || p.name.toLowerCase().indexOf(q) !== -1 || p.id.toLowerCase() === q ||
+        S.aliases.some(function (a) { return a.playerId === p.id && a.alias.toLowerCase().indexOf(q) !== -1; });
+    });
     if (!S.players.length) { $("people").innerHTML = '<li><p class="empty">' + (S.loaded ? 'No players yet' : 'Loading…') + '</p></li>'; return; }
     if (!list.length) { $("people").innerHTML = '<li><p class="empty">No match</p></li>'; return; }
     $("people").innerHTML = list.map(function (p) {
@@ -751,18 +1028,21 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       if (S.renaming === p.id) {
         return '<li><input type="text" id="rename-' + id + '" value="' + esc(p.name) + '" maxlength="40" aria-label="Name">' +
           '<label class="editlabel" title="If banned: the date the club says they can book again. Overrides the worked-out ban.">Free to book from <input type="date" id="banuntil-' + id + '" value="' + esc(p.bannedUntil || '') + '"></label>' +
+          '<input type="text" id="aliases-' + id + '" value="' + esc(myAliases(p.id).join("; ")) + '" placeholder="Your names for them, e.g. Bob Tennis; Bobby" aria-label="Your aliases for them (separate with ;)" title="What they show up as for you, e.g. their name in your phone. Separate with ;. Other admins’ aliases are theirs to change.">' +
           '<button class="btn primary" data-act="rename-save" data-id="' + id + '">Save</button><button class="btn" data-act="rename-cancel">Cancel</button>' +
           '</li>';
       }
       var st = S.standing[p.id], up = upcoming[p.id] || 0, tags = '';
-      if (st && st.banned) tags += '<span class="tag warn">' + (st.banned.from && st.banned.from > (S.today || '') ? 'Ban from ' + fmt(st.banned.from) : 'Banned · free ' + fmt(st.banned.freeFrom)) + '</span>';
+      if (st && st.banned) tags += '<span class="tag warn">' + (st.banned.from && st.banned.from > (S.today || '') ? 'Ban from ' + fmt(st.banned.from) : 'Banned · ' + banEnd(st.banned)) + '</span>';
       else if (st && st.counting.length) tags += '<span class="tag' + (st.atRisk ? ' warn' : '') + '">' + st.counting.length + ' of ' + r.marks + ' marks</span>';
       var right = S.confirmRemove === p.id
         ? '<span class="confirm">Remove ' + esc(p.name) + '?</span><button class="btn danger" data-act="remove-yes" data-id="' + id + '">Remove</button><button class="btn" data-act="remove-no">Keep</button>'
         : '<label class="toggle"><input type="checkbox" data-act="booker" data-id="' + id + '"' + (p.booker ? ' checked' : '') + '> Booker</label>' +
           '<button class="btn" data-act="rename" data-id="' + id + '">Edit</button>' +
           '<button class="btn danger" data-act="remove" data-id="' + id + '">Remove</button>';
-      return '<li><span class="who"><span class="name">' + esc(p.name) + '</span><span class="pid">' + id + '</span>' + (tags ? '<span class="tags">' + tags + '</span>' : '') + '</span>' +
+      var theirs = S.aliases.filter(function (a) { return a.playerId === p.id; });
+      var aka = theirs.length ? '<span class="aka">aka ' + theirs.map(function (a) { return esc(a.alias) + ' (' + esc(byLabel(a.by)) + ')'; }).join(", ") + '</span>' : '';
+      return '<li><span class="who"><span class="name">' + esc(p.name) + '</span><span class="pid">' + id + '</span>' + (tags ? '<span class="tags">' + tags + '</span>' : '') + aka + '</span>' +
         '<span class="stat">' + (up ? up + " upcoming" : "") + '</span>' + right + '</li>';
     }).join("");
   }
@@ -795,11 +1075,11 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var before = bansFrom(mk.playerId, others);
     var after = bansFrom(mk.playerId, others.concat([{ id: mk.id || 'new', playerId: mk.playerId, date: mk.date, status: mk.status }]));
     var text = "", bad = false;
-    var manual = S.byId[mk.playerId] && S.byId[mk.playerId].bannedUntil;
+    var pp = S.byId[mk.playerId], manual = pp && (pp.bannedOpen ? "banned, no end date" : pp.bannedUntil ? "free " + fmt(pp.bannedUntil) : "");
     if (after.banned && (!before.banned || after.banned.to !== before.banned.to)) { text = "Ban: " + fmt(after.banned.from) + " – " + fmt(after.banned.to); bad = true; }
     else if (!after.banned && before.banned) text = "Lifts the ban";
     else if (!after.banned && mk.status !== "Cleared" && r.marks > 0) { text = after.counting + " of " + r.marks + " marks"; bad = after.counting === r.marks - 1; }
-    if (text && manual) text += " (club date set: free " + fmt(manual) + ")";
+    if (text && manual) text += " (club ban set: " + manual + ")";
     el.textContent = text; el.className = "preview" + (bad ? " bad" : "");
   }
   function renderMarkSheet() {
@@ -845,6 +1125,45 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var name = pname(mk.playerId);
     S.mark = null; renderSheet();
     write("saveMark", payload, mk.id ? "Black mark updated" : "Black mark added for " + name);
+  }
+
+  // ---------- club ban form ("Mark as banned") ----------
+  // S.ban = {playerId, open (no end date), until ('yyyy-mm-dd'), note, existing (a club ban is already set)}
+  function openBan(pid) {
+    var p = pid && S.byId[pid];
+    S.edit = null; S.mark = null;
+    S.ban = { playerId: p ? p.id : "", open: !(p && p.bannedUntil), until: (p && p.bannedUntil) || "", note: (p && p.banNote) || "",
+      existing: !!(p && (p.bannedOpen || p.bannedUntil)) };
+    renderSheet();
+  }
+  function renderBanSheet() {
+    var w = $("sheetwrap"), b = S.ban;
+    w.innerHTML = '<div class="scrim" data-act="close"><form class="sheet" id="banform" role="dialog" aria-modal="true" aria-labelledby="ban-title">' +
+      '<div><h3 id="ban-title">' + (b.existing ? 'Club ban' : 'Mark as banned') + '</h3>' +
+      '<p class="hint">A ban the club has given, with or without black marks here. It replaces any ban worked out from marks. Information only: it never blocks a booking.</p></div>' +
+      '<div class="field"><label class="flabel" for="ban-player">Player</label><select id="ban-player"><option value="">Pick a player</option>' +
+      S.players.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === b.playerId ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="field"><span class="flabel">Ends</span><div class="picker" role="radiogroup" aria-label="Ends">' +
+      '<label><input type="radio" name="ban-end" value="open"' + (b.open ? ' checked' : '') + '><span>No end date yet</span></label>' +
+      '<label><input type="radio" name="ban-end" value="date"' + (b.open ? '' : ' checked') + '><span>Free to book from</span></label></div>' +
+      (b.open ? '' : '<input type="date" id="ban-until" value="' + esc(b.until) + '" aria-label="Free to book from">') + '</div>' +
+      '<div class="field"><label class="flabel" for="ban-note">Note</label><input type="text" id="ban-note" maxlength="200" value="' + esc(b.note) + '" placeholder="e.g. Club email, 28 Nov"></div>' +
+      '<div class="actions">' + (b.existing ? '<button type="button" class="btn danger" data-act="ban-lift">Lift ban</button>' : '') +
+      '<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>' +
+      '<button type="submit" class="btn primary">Save</button></div></form></div>';
+    w.hidden = false;
+    (b.playerId ? $("ban-note") : $("ban-player")).focus();
+  }
+  function saveBan() {
+    var b = S.ban; if (!b) return;
+    b.note = $("ban-note").value;
+    if ($("ban-until")) b.until = $("ban-until").value;
+    if (!b.playerId) { toast("Pick the player who’s banned."); return; }
+    if (!b.open && !b.until) { toast("Enter the date they can book again, or choose No end date yet."); return; }
+    var name = pname(b.playerId);
+    S.ban = null; renderSheet();
+    write("updatePlayer", { id: b.playerId, bannedUntil: b.open ? "open" : b.until, banNote: b.note },
+      name + " banned" + (b.open ? ", no end date yet" : ", free to book from " + fmt(b.until)));
   }
 
   // ---------- booking form ----------
@@ -935,7 +1254,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     // For information only: bans never stop a booking being recorded.
     var bb = ed.bookerId && banOn(ed.bookerId, ed.date);
     var bw = $("banwarn");
-    bw.textContent = bb ? pname(ed.bookerId) + " banned (free " + fmt(bb.freeFrom) + ")" : "";
+    bw.textContent = bb ? pname(ed.bookerId) + " banned (" + banEnd(bb) + ")" : "";
     bw.hidden = !bb;
   }
   function playerOptions(selected, blank) {
@@ -948,6 +1267,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   function renderSheet() {
     var w = $("sheetwrap");
     if (S.mark) { renderMarkSheet(); return; }
+    if (S.ban) { renderBanSheet(); return; }
     if (!S.edit) { w.hidden = true; w.innerHTML = ""; return; }
     var ed = S.edit, d = parse(ed.date), s = SESSIONS[d.getDay()];
     var others = courtBookings(ed.date, ed.court, ed.id);
@@ -1045,7 +1365,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var act = e.target.closest("[data-act]");
     if (!act || act.tagName === "INPUT") return;
     var a = act.dataset.act, date = act.dataset.date, pid = act.dataset.pid, id = act.dataset.id;
-    if (a === "close") { if (e.target === act || act.tagName === "BUTTON") { S.edit = null; S.mark = null; renderSheet(); } return; }
+    if (a === "close") { if (e.target === act || act.tagName === "BUTTON") { S.edit = null; S.mark = null; S.ban = null; renderSheet(); } return; }
     if (a === "mark-new") {
       var preset = {};
       if (pid) {
@@ -1059,21 +1379,63 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       openMark(null, preset); return;
     }
     if (a === "mark-open") { openMark(id); return; }
+    if (a === "ban-new") { openBan(""); return; }
+    if (a === "ban-open") { openBan(pid); return; }
+    if (a === "ban-lift") {
+      var lb = S.ban, ln = pname(lb.playerId); S.ban = null; renderSheet();
+      write("updatePlayer", { id: lb.playerId, bannedUntil: "" }, ln + "’s club ban lifted");
+      return;
+    }
     if (a === "mark-delete") { S.mark.confirmDelete = true; renderSheet(); return; }
     if (a === "mark-delete-no") { S.mark.confirmDelete = false; renderSheet(); return; }
     if (a === "mark-delete-yes") { var mid = S.mark.id; S.mark = null; renderSheet(); write("deleteMark", mid, "Black mark deleted"); return; }
     if (a === "toggle-cleared") { S.showCleared = !S.showCleared; renderMarks(); return; }
-    if (a === "sign-save") {
-      var text = parseNames(signText(date)).join("\n");
-      S.signups[date] = parseNames(text); delete S.signDraft[date];
-      renderSessions();
-      write("saveSignups", { date: date, text: text }, S.signups[date].length ? plural(S.signups[date].length, "sign-up") + " saved" : "Sign-ups cleared");
+    if (a === "sign-save") { saveSignupsNow(date); return; }
+    if (a === "sign-revert") { delete S.signDraft[date]; renderSessions(); return; }
+    if (a === "sign-paste") {
+      // Replace the poll names with the clipboard. Browsers may refuse to let a page read it (Apps Script
+      // pages run in a frame); then clear the box and put the cursor in it, so a long-press pastes.
+      var pdate = date;
+      function setPoll(text) {
+        S.signDraft[pdate] = S.signDraft[pdate] || {};
+        S.signDraft[pdate].poll = text;
+        renderSessions();
+        var el = $("signpoll-" + pdate); if (el) el.focus();
+      }
+      function manual() { setPoll(""); toast("The browser won’t let the app read what you copied. Long-press the box and tap Paste.", 6000); }
+      try {
+        navigator.clipboard.readText().then(function (text) {
+          if (!text || !text.trim()) { toast("Nothing copied yet. Copy the poll text first."); return; }
+          var r = forDay(text, parse(pdate).getDay());
+          setPoll(r.text);
+          var n = parseNames(r.text).length;
+          toast((r.note ? r.note + " " : "") + "Pasted " + plural(n, "name") + ". Check them, then Save sign-ups.", 6000);
+        }, manual);
+      } catch (err) { manual(); }
       return;
     }
-    if (a === "sign-revert") { delete S.signDraft[date]; renderSessions(); return; }
+    if (a === "sign-clear") {
+      S.signDraft[date] = S.signDraft[date] || {};
+      S.signDraft[date].poll = "";
+      renderSessions();
+      var box = $("signpoll-" + date); if (box) box.focus();
+      toast("Poll names cleared, ready to paste. Undo changes brings them back.");
+      return;
+    }
+    if (a === "sign-copy") {
+      // Unsaved changes are saved first, so the list posted in the group is the one the other admins see.
+      // The copy happens straight away, while the tap still counts (browsers only allow copying then).
+      if (hasYou(date)) { toast(YOU_MSG, 6000); return; }
+      var text = copyText(date), dirty = signDirty(date);
+      S.copyOpen[date] = true;
+      if (dirty) saveSignupsNow(date, ""); else renderSessions();
+      copyToClipboard(text, $("signcopy-" + date), dirty ? " and saved" : "");
+      return;
+    }
     if (a === "sign-addplayer") {
       var nm = act.dataset.name;
       if (playerByName(nm)) return;
+      if (isYou(nm)) { toast(YOU_MSG, 6000); return; }
       write("addPlayer", { name: nm, booker: false }, nm + " added to the Players list");
       return;
     }
@@ -1087,8 +1449,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       var pl = S.byId[id];
       S.renaming = null;
       var change = { id: id }, msg = [];
-      if (name && name !== pl.name) { change.name = name; msg.push("Renamed to " + name); }
+      if (name && name !== pl.name) { change.name = name; msg.push("Renamed to " + name + ", with " + pl.name + " kept as an alias"); }
       if (until !== (pl.bannedUntil || "")) { change.bannedUntil = until; msg.push(until ? "Free to book from " + fmt(until) + " saved" : "Ban date removed"); }
+      var aliases = ($("aliases-" + id).value || "").split(/\s*;\s*/).map(function (x) { return x.trim().replace(/\s+/g, " "); }).filter(Boolean);
+      if (aliases.join("; ") !== myAliases(id).join("; ")) { change.aliases = aliases; msg.push("Your aliases saved"); }
       if (msg.length) write("updatePlayer", change, msg.join(". "));
       else renderPlayers();
     }
@@ -1098,9 +1462,24 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   });
   document.addEventListener("change", function (e) {
     var t = e.target;
+    if (t.dataset && t.dataset.act === "sign-match") {
+      // Becomes your alias: for you, this name means this player from now on.
+      var who = S.byId[t.value], raw = t.dataset.name;
+      if (!who) return;
+      replaceInDraft(t.dataset.date, raw, who.name);
+      renderSessions();
+      write("saveAlias", { alias: raw, playerId: who.id }, raw + " is " + who.name + " for you from now on. Save sign-ups to keep this session’s list.");
+      return;
+    }
     if (t.dataset && t.dataset.act === "booker") {
       var p = S.byId[t.dataset.id]; if (p) p.booker = t.checked;
       write("updatePlayer", { id: t.dataset.id, booker: t.checked }, pname(t.dataset.id) + (t.checked ? " can now book courts" : " is no longer a booker"));
+      return;
+    }
+    if (S.ban) {
+      if (t.id === "ban-player") S.ban.playerId = t.value;
+      else if (t.name === "ban-end") { S.ban.note = $("ban-note").value; if ($("ban-until")) S.ban.until = $("ban-until").value; S.ban.open = t.value === "open"; renderSheet(); }
+      else if (t.id === "ban-until") S.ban.until = t.value;
       return;
     }
     if (S.mark) {
@@ -1124,21 +1503,51 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   }, true);
   document.addEventListener("input", function (e) {
     if (!(e.target.classList && e.target.classList.contains("sign-area"))) return;
-    // Recount as you type, without redrawing the text box.
-    var d = e.target.dataset.date, booked = e.target.closest("details").dataset.booked.split(",").map(Number);
-    S.signDraft[d] = e.target.value;
+    // Recount as you type, without redrawing the text boxes.
+    var d = e.target.dataset.date, kind = e.target.dataset.kind, booked = e.target.closest("details").dataset.booked.split(",").map(Number);
+    S.signDraft[d] = S.signDraft[d] || {};
+    S.signDraft[d][kind] = e.target.value;
     $("signres-" + d).innerHTML = signResults(d, booked);
     $("signsum-" + d).innerHTML = signSummary(d);
     $("headcount-" + d).innerHTML = headCount(d, booked);
-    $("signsave-" + d).disabled = e.target.value === (S.signups[d] || []).join("\n");
+    $("signsave-" + d).disabled = !signDirty(d);
+    $("signcopybtn-" + d).textContent = signDirty(d) ? "Save and copy list" : "Copy list";
   });
+  // Pasted View votes text that covers several days, for one session: just that day's part, and a note
+  // of what was left out. Text without other days' headings comes back as it is. Text headed only with
+  // other days also comes back whole (never an empty paste), with a note to check it's the right session.
+  function forDay(text, dow) {
+    var secs = splitPoll(text), others = secs.filter(function (x) { return x.dow >= 0 && x.dow !== dow; });
+    if (!others.length) return { text: text, note: "", filtered: false };
+    var days = others.map(function (x) { return DAY[x.dow]; }).join(", ");
+    if (!secs.some(function (x) { return x.dow === dow; })) {
+      return { text: text, note: "Pasted, but these names are headed " + days + ", not " + DAY[dow] + ". Check it’s the right session.", filtered: false };
+    }
+    var keep = secs.filter(function (x) { return x.dow === dow; }).map(function (x) { return x.text; }).join("\n");
+    return { text: keep, note: "Kept the " + DAY[dow] + " names; left out " + days + ".", filtered: true };
+  }
+  // Pasting into a session's poll box: keep that day's names.
+  document.addEventListener("paste", function (e) {
+    var t = e.target;
+    if (!(t.classList && t.classList.contains("sign-area") && t.dataset.kind === "poll")) return;
+    var text = e.clipboardData ? e.clipboardData.getData("text") : "";
+    if (!text) return;
+    var r = forDay(text, parse(t.dataset.date).getDay());
+    if (r.note) toast(r.note, 6000);
+    if (!r.filtered) return;   // nothing to separate: let the browser paste as usual
+    e.preventDefault();
+    var a = t.selectionStart, b = t.selectionEnd;
+    t.value = t.value.slice(0, a) + r.text + t.value.slice(b);
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+  }, true);
   document.addEventListener("submit", function (e) {
     e.preventDefault();
     if (e.target.id === "bookform") saveBooking();
     if (e.target.id === "markform") saveMark();
+    if (e.target.id === "banform") saveBan();
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && (S.edit || S.mark)) { S.edit = null; S.mark = null; renderSheet(); }
+    if (e.key === "Escape" && (S.edit || S.mark || S.ban)) { S.edit = null; S.mark = null; S.ban = null; renderSheet(); }
     if (e.key === "Enter" && e.target.id && e.target.id.indexOf("rename-") === 0) {
       e.preventDefault(); var btn = document.querySelector('[data-act="rename-save"]'); if (btn) btn.click();
     }
@@ -1164,7 +1573,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   load();
   // Pick up other admins' changes every 30 seconds while the page is open (not while typing a rename).
   function typingSignups() { var a = document.activeElement; return !!(a && a.classList && a.classList.contains("sign-area")); }
-  setInterval(function () { if (!document.hidden && !S.busy && !S.edit && !S.mark && !S.renaming && !typingSignups()) load(); }, 30000);
+  setInterval(function () { if (!document.hidden && !S.busy && !S.edit && !S.mark && !S.ban && !S.renaming && !typingSignups()) load(); }, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !S.busy && !S.renaming) load(); });
 })();
 </script>
