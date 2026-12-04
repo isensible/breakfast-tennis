@@ -14,9 +14,13 @@
  *               ("Players" here means the people named on the booking besides the booker.)
  *   Black marks: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note |
  *               Player name | Updated | Updated by
- *   Sign-ups:   Date | Names | Count | Updated | Updated by | Poll names
+ *   Sign-ups:   Date | Names | Count | Updated | Updated by | Poll names | Poll votes | Players
  *               Poll names come from the WhatsApp poll (replaced each time it's captured); Names are
  *               people added by hand, e.g. those who don't use the poll. Count is everyone on either, once.
+ *               Poll votes is the poll's own vote count for the session ("9 votes"), blank if not known;
+ *               the page saves the poll names only when there are that many. Names added by hand don't count.
+ *               Players is a headcount an admin typed in (blank if none), used for working out courts when
+ *               it's more than the names; it's separate from Poll votes and never stops a save.
  *
  * Bookings and black marks refer to players by ID; the name columns are only there to make
  * the sheet readable, and are refreshed whenever a player is renamed.
@@ -44,8 +48,8 @@
 // Versions. Bump APP_VERSION with every new deployment: open pages compare it with the version they
 // loaded and offer a reload. EXTENSION_VERSION is the latest Eggstension (its manifest.json "version"):
 // the app tells anyone opening it from an older Eggstension to update.
-const APP_VERSION = '1.6.1';
-const EXTENSION_VERSION = '1.4.0';
+const APP_VERSION = '1.7.0';
+const EXTENSION_VERSION = '1.5.0';
 
 const LOOKBACK_DAYS = 56;     // how far back the page loads bookings
 const CLEARED_DAYS = 365;     // how far back cleared black marks are loaded (active ones always are)
@@ -55,7 +59,7 @@ const PLAYERS = 'Players';
 const OLD_BOOKERS = 'Bookers';
 const MARKS = 'Black marks';
 const SIGNUPS = 'Sign-ups';
-const SIGNUPS_HEADER = ['Date', 'Names', 'Count', 'Updated', 'Updated by', 'Poll names'];
+const SIGNUPS_HEADER = ['Date', 'Names', 'Count', 'Updated', 'Updated by', 'Poll names', 'Poll votes', 'Players'];
 const BOOKINGS_HEADER = ['Date', 'Court', 'Start', 'Finish', 'Minutes', 'Status', 'Booker', 'Players',
   'Booker name', 'Player names', 'Updated', 'Updated by', 'ID'];
 const COL = { date: 0, court: 1, start: 2, finish: 3, minutes: 4, status: 5, booker: 6, opponents: 7,
@@ -180,8 +184,9 @@ function saveMark(m) {
 }
 
 /**
- * Save a session's sign-ups. p = { date, text, pollText }: text is the names added by hand, pollText the
- * names from the WhatsApp poll. Leave pollText out to keep the poll names already saved.
+ * Save a session's sign-ups. p = { date, text, pollText, votes }: text is the names added by hand, pollText the
+ * names from the WhatsApp poll, votes the poll's vote count and manual an admin's headcount ('' for none).
+ * Leave pollText, votes or manual out to keep what's already saved.
  * Both lists empty removes the row.
  */
 function saveSignups(p) {
@@ -200,9 +205,19 @@ function saveSignups(p) {
       : parseNames_(String(p.pollText).slice(0, 10000));
     // "You" is whoever captured the poll, a different person for each admin: it must be resolved first.
     if (poll.concat(manual).some(x => /^you$/i.test(x))) throw new Error('Pick who “You” is before saving: tap “You ?” and pick yourself.');
+    const number = (v, col, label) => {
+      if (v == null) return row ? parseInt(sh.getRange(row, col).getDisplayValue(), 10) || 0 : 0;
+      const t = String(v).trim();
+      if (!t) return 0;
+      const n = Number(t);
+      if (!(n >= 0 && n <= 500 && Math.floor(n) === n)) throw new Error(label + ' must be a whole number.');
+      return n;
+    };
+    const votes = number(p.votes, 7, 'Poll votes');
+    const headcount = number(p.manual, 8, 'Players');
     const count = mergeNames_(poll, manual).length;
-    if (!count) { if (row) sh.deleteRow(row); return; }
-    const values = [date, manual.join('\n'), count, new Date(), userEmail_(), poll.join('\n')];
+    if (!count && !votes && !headcount) { if (row) sh.deleteRow(row); return; }
+    const values = [date, manual.join('\n'), count, new Date(), userEmail_(), poll.join('\n'), votes || '', headcount || ''];
     if (row) sh.getRange(row, 1, 1, values.length).setValues([values]);
     else sh.appendRow(values);
   });
@@ -212,6 +227,8 @@ function signupsSheet_() {
   const sh = sheet_(SIGNUPS, SIGNUPS_HEADER);
   // Sign-ups tabs made before poll names were kept separately get the extra heading.
   if (!String(sh.getRange(1, 6).getDisplayValue()).trim()) sh.getRange(1, 6).setValue('Poll names').setFontWeight('bold');
+  if (!String(sh.getRange(1, 7).getDisplayValue()).trim()) sh.getRange(1, 7).setValue('Poll votes').setFontWeight('bold');
+  if (!String(sh.getRange(1, 8).getDisplayValue()).trim()) sh.getRange(1, 8).setValue('Players').setFontWeight('bold');
   return sh;
 }
 
@@ -220,9 +237,9 @@ function readSignups_() {
   const n = sh.getLastRow() - 1;
   if (n < 1) return [];
   const out = [];
-  sh.getRange(2, 1, n, 6).getDisplayValues().forEach(r => {
+  sh.getRange(2, 1, n, 8).getDisplayValues().forEach(r => {
     const date = normDate_(r[0]);
-    if (date) out.push({ date: date, names: parseNames_(r[1]), poll: parseNames_(r[5]) });
+    if (date) out.push({ date: date, names: parseNames_(r[1]), poll: parseNames_(r[5]), votes: parseInt(r[6], 10) || 0, manual: parseInt(r[7], 10) || 0 });
   });
   return out;
 }
@@ -239,6 +256,13 @@ function mergeNames_(a, b) {
  * Strips list markers ("1.", "-", "•", "~"), WhatsApp chat prefixes ("[21/11/2026, 19:02] Ann: …"),
  * and "(you)"; drops blank lines and repeats (ignoring case). The page uses the same rules.
  */
+// Phone numbers are never shown or saved: a voter WhatsApp shows only by number (someone not in an
+// admin's contacts) is kept as "Unknown …" plus the number's last 4 digits, e.g. "Unknown …4585".
+// The page does the same; this is in case a number reaches the server another way.
+const PHONE_RE_ = /^\+?[\d\s()-]{7,}$/;
+function maskPhone_(x) { return 'Unknown …' + String(x).replace(/\D/g, '').slice(-4); }
+function isUnknownNumber_(x) { return /^unknown …\d{1,4}$/i.test(String(x || '').trim()); }
+
 function parseNames_(text) {
   let lines = String(text || '').split(/\r?\n/);
   if (lines.filter(l => l.trim()).length === 1 && lines.join('').indexOf(',') !== -1) lines = lines.join('').split(',');
@@ -251,6 +275,7 @@ function parseNames_(text) {
     x = x.replace(/^\s*(?:\d{1,3}[.)]|[-•*~·–—>])\s*/, '');
     x = x.replace(/\s*\((?:you|me)\)\s*$/i, '').replace(/[\u200e\u200f\u202a-\u202e]/g, '');
     x = cleanName_(x);
+    if (PHONE_RE_.test(x)) x = maskPhone_(x);
     if (!x || x.length > 60) return;
     const k = x.toLowerCase();
     if (seen[k]) return;
@@ -442,7 +467,8 @@ function readAliases_(players) {
   players.forEach(p => { byName[p.name.toLowerCase()] = p.id; });
   const out = [];
   sh.getRange(2, 1, n, 4).getDisplayValues().forEach((r, i) => {
-    const alias = cleanName_(r[0]).replace(/^~\s*/, '');
+    let alias = cleanName_(r[0]).replace(/^~\s*/, '');
+    if (PHONE_RE_.test(alias)) alias = maskPhone_(alias);
     let pid = String(r[1]).trim().toUpperCase();
     if (!byId[pid]) pid = byName[cleanName_(r[2]).toLowerCase()] || '';
     if (alias && pid) out.push({ alias: alias, playerId: pid, by: String(r[3]).trim().toLowerCase(), row: i + 2 });
@@ -464,7 +490,8 @@ function splitAliases_(text) { return String(text || '').split(/\s*[;\n]\s*/).ma
 
 /** A cleaned alias, or '' if it's just the player's own name. Refuses another player's actual name, which would always win. */
 function checkAlias_(alias, player, players) {
-  const a = cleanName_(alias).replace(/^~\s*/, '');
+  let a = cleanName_(alias).replace(/^~\s*/, '');
+  if (PHONE_RE_.test(a)) a = maskPhone_(a);
   const k = a.toLowerCase();
   if (!a || k === player.name.toLowerCase()) return '';
   if (a.length > 60) throw new Error('Keep aliases under 60 characters.');
@@ -542,6 +569,7 @@ function createPlayer_(name, booker) {
 
 function checkNewName_(name, players, selfId) {
   if (!name) throw new Error('Enter a name.');
+  if (PHONE_RE_.test(name) || isUnknownNumber_(name)) throw new Error('Use their name, not a phone number.');
   if (/^(you|me)$/i.test(name)) throw new Error('Use their real name: "' + name + '" means whoever is using the app.');
   if (name.length > 40) throw new Error('Keep names under 40 characters.');
   const clash = players.filter(x => x.id !== selfId && x.name.toLowerCase() === name.toLowerCase())[0];

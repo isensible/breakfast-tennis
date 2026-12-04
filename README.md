@@ -50,7 +50,8 @@ Players sign up for each session through the weekly WhatsApp poll, but some don'
 
 - **From the WhatsApp poll:** filled in by Eggstension (see `extension/README.md`), or paste the names, one per line. Each capture replaces this list, so re-capture as votes change during the week. A capture or a **Paste** saves straight away and offers **Undo**.
 - **Add someone not on the poll:** type their name and tap **Add**. Names added this way show with **×** to remove them. They're kept when the poll list is replaced.
-- Pasted text is tidied: numbering, bullets, WhatsApp chat prefixes ("[21/11/2026, 19:02] Ann: …"), "~" and "(you)" are removed; blank lines and repeated names are ignored. A single line of names separated by commas also works.
+- Pasted text is tidied: numbering, bullets, WhatsApp chat prefixes ("[21/11/2026, 19:02] Ann: …"), "~" and "(you)" are removed, phone numbers become "Unknown …" and their last 4 digits; blank lines and repeated names are ignored. A single line of names separated by commas also works.
+- **Players:** a headcount you can type in, for working out courts without names or pasting the poll (for example, 18 when only 12 are named yet). When it's more than the names, the header uses it and says "18 players (12 named)". It's separate from the poll's vote count and never stops a save.
 - Everyone signed up counts once, and shows as a name chip. The session header shows the count and the verdict.
 - Names that match an alias are shown, counted and saved as that player's name, so "Bob Tennis" from the poll becomes "Bob S". In order, a name means:
   1. the player with that name;
@@ -62,7 +63,10 @@ Players sign up for each session through the weekly WhatsApp poll, but some don'
   - If other admins' aliases point at different players, those players are listed first, and the **Sign-ups** line says "1 to check".
 - **"You"** is your own vote, which means a different person for each admin. Tap **You ?** and pick yourself once; it's recognised for you from then on. Until then the sign-ups aren't saved or copied, so "You" never reaches the sheet or the group.
 - **From a phone** (**How?** beside the poll box shows these steps): open the poll in the WhatsApp app, tap **View votes**, screenshot it, and open the screenshot so its text can be selected (iPhone: in Photos with **Live Text**; Android: with Google Lens or Gemini). Touch and hold the text, tap **Select all**, then **Copy**. Tap **Paste** beside the poll box. There's no need to edit the copied text first:
-  - Vote counts, the time of each vote, day headings, phone numbers and status-bar scraps are dropped, and the `~` before non-contacts is removed. A voter shown only as a phone number still counts.
+  - Vote counts, the time of each vote, day headings, phone numbers and status-bar scraps are dropped, and the `~` before non-contacts is removed. A voter shown only as a phone number (someone not in your contacts) still counts, as "Unknown …4585" (the last 4 digits): phone numbers are never shown or saved. Tap it to pick who it is, or type their name to add them; the app recognises that number for you from then on.
+  - Live Text can pick up scraps from outside the poll. The poll's vote count ("9 votes") is used to stop at that many voters, and the app says how many extra lines it left out. With **Paste more**, it stops once the list reaches the count from the first screenshot. A cut-off day name on its own line ("Monda") is dropped too.
+  - The vote count is saved with the names (**Poll votes** in the sheet) and shown under the poll box ("Poll: 9 votes, so 9 names to save"). Eggstension (1.5.0 or later) sends it too. Text pasted with no vote count clears it.
+  - While there's a vote count, the poll names are saved only when there are exactly that many. Until then the line by **Copy list** says, for example, "Not saved: 8 names for 9 votes", and the Sign-ups heading shows "8 of 9 voters". **Paste more** or type the missing name into the box, and it saves. Names added by hand (**Add someone not on the poll**) don't count towards it. **Don't check** removes the vote count if it's ever wrong.
   - If the browser won't let the app read the clipboard, the box is selected instead: long-press it and tap Paste.
   - A long list may need more than one screenshot. After a paste the link reads **Paste more** for 15 minutes: copy the next screenshot's text and tap it to add those names to the list instead of replacing it. Names on more than one screenshot count once, and each paste has **Undo**. After 15 minutes the link is back to **Paste**, so a fresh capture later in the week replaces the old list.
   - If the text covers several days including this session's, only this session's day is kept, and the app says what it left out. A later screenshot that carries on this session's list and runs into the next day's heading keeps just the names before that heading. Text headed only with another day is pasted whole, with a note to check you're in the right session.
@@ -162,6 +166,10 @@ To release:
    - Eggstension's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
 3. Commit both to GitHub, so the repo matches what's deployed.
 
+### Upgrading to 1.7.0 (poll vote count, phone numbers hidden)
+
+The **Sign-ups** tab gains two columns, **Poll votes** and **Players**, added the first time the new version runs. Phone numbers already saved show as "Unknown …" and their last 4 digits. Update Eggstension to 1.5.0 so its captures fill in Poll votes; older versions still work, without the count.
+
 ### Upgrading to 1.6.0 (simpler screens)
 
 No changes to the sheet are needed. Optionally add an **Indoor courts** row to the Settings tab (under **Courts**); without it, courts 1–10 always show. What changed:
@@ -220,7 +228,7 @@ If anything looks wrong, the copy from step 1 has everything as it was.
 
 **Aliases**: Alias | Player | Player name | Added by | Updated. One row per admin per alias. **Player** is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. **Added by** is the admin's email; leave it blank for an alias that applies to everyone.
 
-**Sign-ups**: Date | Names | Count | Updated | Updated by | Poll names. **Names** are the people added by hand and **Poll names** those from the WhatsApp poll, one per line in each. Count (everyone on either list, once) is filled in by the app.
+**Sign-ups**: Date | Names | Count | Updated | Updated by | Poll names | Poll votes | Players. **Names** are the people added by hand and **Poll names** those from the WhatsApp poll, one per line in each. Count (everyone on either list, once) is filled in by the app. **Poll votes** is the poll's own vote count for the session, or blank; it's compared with Poll names only. **Players** is a headcount an admin typed in, or blank.
 
 **Black marks**: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note | Player name | Updated | Updated by. Player is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. Reason is `No-show`, `Late`, `System fault` or `Other`; Status is `Active`, `Disputed` or `Cleared`. The app now writes everything to **Note**; an older **Status note** is shown after it.
 

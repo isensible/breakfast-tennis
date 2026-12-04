@@ -23,7 +23,7 @@ It only reads the page. It never sends anything in WhatsApp, and it doesn't writ
 
 1. In WhatsApp Web, open the group, find the week's poll and click **View votes**.
 2. If an option has a long list, scroll it to the bottom (or click **See all**) so every name is on screen.
-3. Click Eggstension. If the votes are open, it captures them straight away and shows each session with its count and names. Otherwise it says what to do: open WhatsApp Web, or open the poll's View votes (then tap **Capture votes**).
+3. Click Eggstension. If the votes are open, it captures them straight away and shows each session with its count and names. From 1.5.0 the count is sent to the app too, as the session's **Poll votes**. Otherwise it says what to do: open WhatsApp Web, or open the poll's View votes (then tap **Capture votes**).
 4. Untick any sessions you don't want to send (an option with no votes starts unticked, so it can't empty that session's names), then click **Open in the app**.
 5. In the app the names are saved to each session straight away; tap **Undo** on the message if they went to the wrong place. Tap any name with "?" to say which player it is, or add them as a new player.
 
