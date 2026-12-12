@@ -7,7 +7,8 @@
  * reshuffle and swap before saving; this file stores and checks them.
  *
  * Tabs (created the first time something is saved; never read into existence):
- *   Tournaments:         Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by
+ *   Tournaments:         Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by |
+ *                        Teams | Sitting out
  *                        Format is Fixed (all rounds drawn at the start) or Swiss (each round drawn from the
  *                        leaderboard once the one before is finished). Win/Draw/Loss/Bye are points.
  *                        Golden eggs is how many each team may play: an egg doubles that match's points.
