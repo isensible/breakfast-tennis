@@ -11,6 +11,8 @@
  *                        Format is Fixed (all rounds drawn at the start) or Swiss (each round drawn from the
  *                        leaderboard once the one before is finished). Win/Draw/Loss/Bye are points.
  *                        Golden eggs is how many each team may play: an egg doubles that match's points.
+ *                        Teams is how many teams to make (blank: as many as the players allow). Sitting out
+ *                        is signed-up players not playing (reserves), one per line.
  *   Tournament ratings:  Name | Gender | Ability | Updated | Updated by
  *                        One row per player name, kept between tournaments. Gender M or F, ability 1–5.
  *   Tournament teams:    Date | Team | Team name | Player 1 | Player 2 | Updated | Updated by
@@ -20,7 +22,8 @@
  */
 
 const TOURNAMENTS = 'Tournaments';
-const TOURNAMENTS_HEADER = ['Date', 'Name', 'Format', 'Win', 'Draw', 'Loss', 'Bye', 'Golden eggs', 'Updated', 'Updated by'];
+const TOURNAMENTS_HEADER = ['Date', 'Name', 'Format', 'Win', 'Draw', 'Loss', 'Bye', 'Golden eggs', 'Updated', 'Updated by',
+  'Teams', 'Sitting out'];
 const RATINGS = 'Tournament ratings';
 const RATINGS_HEADER = ['Name', 'Gender', 'Ability', 'Updated', 'Updated by'];
 const TEAMS = 'Tournament teams';
@@ -55,6 +58,8 @@ function existing_(name, header) {
 function tSheet_(name, header) {
   const sh = sheet_(name, header);
   if (name !== RATINGS && sh.getRange(1, 1).getNumberFormat() !== '@') sh.getRange('A:A').setNumberFormat('@'); // dates as text
+  // Tabs made before a heading was added get it (e.g. Teams and Sitting out on Tournaments).
+  header.forEach((h, i) => { if (!String(sh.getRange(1, i + 1).getDisplayValue()).trim()) sh.getRange(1, i + 1).setValue(h).setFontWeight('bold'); });
   return sh;
 }
 
@@ -72,7 +77,8 @@ function readTournaments_() {
     date: normDate_(r[0]), name: cleanName_(r[1]) || T_DEFAULTS.name,
     format: /^swiss/i.test(String(r[2]).trim()) ? 'Swiss' : 'Fixed',
     win: num_(r[3], T_DEFAULTS.win), draw: num_(r[4], T_DEFAULTS.draw), loss: num_(r[5], T_DEFAULTS.loss),
-    bye: num_(r[6], T_DEFAULTS.bye), eggs: num_(r[7], T_DEFAULTS.eggs), row: i + 2,
+    bye: num_(r[6], T_DEFAULTS.bye), eggs: num_(r[7], T_DEFAULTS.eggs),
+    size: num_(r[10], 0), sitOut: String(r[11] || '').split(/\n/).map(cleanName_).filter(Boolean), row: i + 2,
   })).filter(t => t.date);
 }
 
@@ -111,7 +117,9 @@ function hasResult_(f) { return f.ga != null || f.gb != null; }
 // ---------- API called from the page ----------
 
 /**
- * Start or change a tournament. t = { date, name?, format?, win?, draw?, loss?, bye?, eggs? }.
+ * Start or change a tournament. t = { date, name?, format?, win?, draw?, loss?, bye?, eggs?, size?, sitOut? }.
+ * size is how many teams to make ('' or 0: as many as the players allow); sitOut the names not playing.
+ * Anything left out is kept as it was.
  */
 function saveTournament(t) {
   return withLock_(() => {
@@ -131,6 +139,13 @@ function saveTournament(t) {
     };
     const values = [date, name || T_DEFAULTS.name, format, pts('win', 'Points for a win'), pts('draw', 'Points for a draw'),
       pts('loss', 'Points for a loss'), pts('bye', 'Points for a bye'), pts('eggs', 'Golden eggs'), new Date(), userEmail_()];
+    let size = old ? old.size : 0;
+    if (t.size != null) {
+      size = String(t.size).trim() === '' ? 0 : Number(t.size);
+      if (!(size === 0 || (size >= 2 && size <= 40 && Math.floor(size) === size))) throw new Error('Teams must be a whole number from 2 to 40.');
+    }
+    const sitOut = t.sitOut != null ? [].concat(t.sitOut).map(cleanName_).filter(Boolean).slice(0, 200) : old ? old.sitOut : [];
+    values.push(size || '', sitOut.join('\n'));
     if (values[3] < values[4] || values[4] < values[5]) throw new Error('A win must be worth at least a draw, and a draw at least a loss.');
     if (old && format !== old.format && readFixtures_().some(f => f.date === date)) {
       throw new Error('Clear the fixtures before changing the format.');

@@ -256,10 +256,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 /* Tournament */
 @media (max-width: 420px) { .tabs button { padding: 7px 9px; } }
 .tlist { display: grid; }
-.trow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 0; border-top: 1px solid var(--line); }
-.trow .tname { flex: 1 1 70px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.trow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid var(--line); }
+.trow .tname { flex: 1 1 48px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.seg button { border: 0; background: var(--surface); padding: 6px 0; min-width: 30px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.seg button { border: 0; background: var(--surface); padding: 6px 0; min-width: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--court); color: var(--court-ink); }
 .tgroup { font-family: var(--display); font-weight: 700; font-size: 1.1rem; margin: 6px 0 0; display: flex; gap: 8px; align-items: baseline; }
@@ -314,6 +314,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .field input[type="number"] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
 .rules { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .warnline { color: var(--warn); font-weight: 600; font-size: .9rem; margin: 0; }
+.tcount { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tcount .flabel { margin-right: 4px; }
+.tcount-n { font-family: var(--display); font-size: 1.5rem; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.btn.out { padding: 5px 6px; font-size: .82rem; color: var(--muted); }
 </style>
 </head>
 <body data-viewer="<?= viewer ?>" data-version="<?= version ?>" data-url="<?= appUrl ?>">
@@ -1631,7 +1635,12 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     return S.rdraft[k] || S.ratings[k] || { name: name, gender: "", ability: 0 };
   }
   function rated(name) { var r = tRating(name); return !!(r.gender && r.ability); }
-  function tField(date) { return allNames(date).filter(function (n) { return !isYou(n); }); }
+  // Everyone signed up, and those playing: signed up less anyone marked as sitting out.
+  function tSigned(date) { return allNames(date).filter(function (n) { return !isYou(n); }); }
+  function sitsOut(t, n) { var k = n.toLowerCase(); return (t.sitOut || []).some(function (x) { return x.toLowerCase() === k; }); }
+  function tField(date) { var t = tour(date); return tSigned(date).filter(function (n) { return !t || !sitsOut(t, n); }); }
+  // How many teams to make: the number set, or as many as the players allow.
+  function tSize(t) { return t.size || Math.floor(tField(t.date).length / 2); }
   function tPeriods(date) { return sessionPeriods(SESSIONS[parse(date).getDay()]); }
   // Courts booked for the whole of each period, lowest number first.
   function tCourts(date) {
@@ -1692,11 +1701,27 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   }
   // What stops teams being made, or "".
   function teamBlock(date) {
-    var field = tField(date), unrated = field.filter(function (n) { return !rated(n); }).length;
-    if (field.length < 4) return "Needs at least 4 players signed up.";
+    var t = tour(date), field = tField(date), n = field.length, unrated = field.filter(function (x) { return !rated(x); }).length;
+    if (n < 4) return "Needs at least 4 players.";
+    var fit = sizeFit(t);
+    if (fit) return fit.text;
     if (unrated) return "Rate " + plural(unrated, "more player") + " first.";
-    if (field.length % 2) return field.length + " players is an odd number: add a stand-in or take someone off the sign-ups.";
     return "";
+  }
+  // When the players playing don't make the number of teams: {text, extra (players too many)}, or null.
+  function sizeFit(t) {
+    var n = tField(t.date).length;
+    if (!t.size) return n % 2 ? { text: n + " players is an odd number: sit one out, add a stand-in, or set the number of teams.", extra: 1 } : null;
+    var need = t.size * 2;
+    if (n < need) return { text: t.size + " teams need " + need + " players and " + n + " are playing: add " + plural(need - n, "stand-in") + (n >= 4 ? ", or make " + Math.floor(n / 2) + " teams." : "."), extra: 0 };
+    if (n > need) return { text: t.size + " teams take " + need + " players and " + n + " are playing: sit " + (n - need) + " out, or make " + Math.floor(n / 2) + " teams.", extra: n - need };
+    return null;
+  }
+  // Save the number of teams or who's sitting out, showing the change straight away.
+  function saveSize(t, patch, msg) {
+    Object.assign(t, patch);
+    renderTournament();
+    write("saveTournament", Object.assign({ date: t.date }, patch), msg);
   }
 
   // ---------- draw ----------
@@ -1907,33 +1932,46 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var r = tRating(n);
     return '<div class="trow"><span class="tname">' + esc(n) + '</span>' +
       seg("t-gender", n, r.gender, [{ v: "F", t: "F", label: n + ": woman" }, { v: "M", t: "M", label: n + ": man" }]) +
-      seg("t-ability", n, String(r.ability || ""), [1, 2, 3, 4, 5].map(function (a) { return { v: String(a), t: String(a), label: n + ": ability " + a }; })) + '</div>';
+      seg("t-ability", n, String(r.ability || ""), [1, 2, 3, 4, 5].map(function (a) { return { v: String(a), t: String(a), label: n + ": ability " + a }; })) +
+      '<button type="button" class="btn out" data-act="t-sitout" data-name="' + esc(n) + '" aria-label="' + esc(n) + ' sits out">Out</button></div>';
+  }
+  function sitOutRow(n) {
+    return '<div class="trow"><span class="tname">' + esc(n) + '</span><button type="button" class="btn" data-act="t-sitout" data-name="' + esc(n) + '">Play</button></div>';
   }
   function renderPlayersCard(t) {
-    var field = tField(t.date);
+    var field = tField(t.date), out = tSigned(t.date).filter(function (n) { return sitsOut(t, n); });
     var todo = field.filter(function (n) { return !rated(n); });
     var byAbility = function (x, y) { return tRating(y).ability - tRating(x).ability || x.localeCompare(y); };
     var women = field.filter(function (n) { return rated(n) && tRating(n).gender === "F"; }).sort(byAbility);
     var men = field.filter(function (n) { return rated(n) && tRating(n).gender === "M"; }).sort(byAbility);
     var you = allNames(t.date).some(isYou);
-    var head = '<div class="marks-head"><div><h2>Players</h2><p class="sub">' + plural(field.length, "player") + ' signed up · ' +
+    var head = '<div class="marks-head"><div><h2>Players</h2><p class="sub">' + field.length + ' playing' + (out.length ? ' · ' + out.length + ' sitting out' : '') + ' · ' +
       women.length + ' F · ' + men.length + ' M' + (todo.length ? ' · <b class="warnline">' + todo.length + ' to rate</b>' : '') + '</p></div></div>';
     var group = function (title, list) {
       return list.length ? '<h3 class="tgroup">' + title + ' <span class="sub">' + list.length + '</span></h3><div class="tlist">' + list.map(ratingRow).join("") + '</div>' : '';
     };
     var lists = group("To rate", todo) + group("Women", women) + group("Men", men);
+    var outList = out.length ? '<h3 class="tgroup">Sitting out <span class="sub">' + out.length + '</span></h3><div class="tlist">' + out.map(sitOutRow).join("") + '</div>' : '';
     // Once everyone's rated and the teams are saved, the ratings fold away.
     if (!todo.length && t.teams.length && field.length) lists = '<details class="att"><summary><span class="att-title">Ratings</span></summary><div class="att-body">' + lists + '</div></details>';
     return '<div class="panel">' + head +
-      '<p class="hint">Who plays is the session’s sign-ups. Ability is your judgement: 1 newer to the game, 5 strongest. Ratings are kept for next time and never copied to the group.</p>' +
+      '<p class="hint">Who plays is the session’s sign-ups, less anyone you mark <b>Out</b> (a reserve). Ability is your judgement: 1 newer to the game, 5 strongest. Ratings are kept for next time and never copied to the group.</p>' +
       (you ? '<p class="warnline">“You” in the sign-ups needs picking on the Sessions tab first.</p>' : '') +
-      (field.length ? lists : '<p class="empty">No sign-ups for this session yet.</p>') +
+      (field.length || out.length ? lists + outList : '<p class="empty">No sign-ups for this session yet.</p>') +
       '<form class="addname" id="t-addform"><input id="t-addname" maxlength="60" autocomplete="off" placeholder="Add a player or stand-in" aria-label="Add a player or stand-in"><button type="submit" class="btn">Add</button></form>' +
       '</div>';
   }
   function renderTeamsCard(t) {
     var draft = !!(S.tdraft && S.tdraft.date === t.date), teams = teamsFor(t), locked = t.fixtures.some(hasResult);
     var block = teamBlock(t.date), html = '<div class="panel"><div class="marks-head"><div><h2>Teams</h2>';
+    var fit = sizeFit(t), size = tSize(t);
+    var stepper = '<div class="tcount"><span class="flabel">Number of teams</span>' +
+      '<button type="button" class="btn icon" data-act="t-size" data-d="-1" aria-label="One team fewer"' + (locked || size <= 2 ? ' disabled' : '') + '>−</button>' +
+      '<b class="tcount-n">' + size + '</b>' +
+      '<button type="button" class="btn icon" data-act="t-size" data-d="1" aria-label="One team more"' + (locked || size >= 40 ? ' disabled' : '') + '>+</button>' +
+      '<span class="hint">' + (t.size ? 'set · <button type="button" class="linklike" data-act="t-size-auto"' + (locked ? ' disabled' : '') + '>Fit the players</button>' : 'fits the players') + '</span></div>' +
+      (fit ? '<p class="warnline">' + esc(fit.text) + (fit.extra && !locked ? ' <button type="button" class="linklike" data-act="t-sitlast" data-n="' + fit.extra + '">Sit out the last ' + (fit.extra === 1 ? 'to sign up' : fit.extra + ' to sign up') + '</button>' : '') + '</p>' : '') +
+      (teams.length && !draft && teams.length !== size && !locked ? '<p class="warnline">' + plural(teams.length, "team") + ' saved. Tap <b>Change</b>, then <b>Reshuffle</b>, to make ' + size + '.</p>' : '');
     if (teams.length) {
       var totals = teams.map(function (x) { return strength(x.players); });
       var mixed = teams.filter(function (x) { return isMixed(x.players); }).length;
@@ -1946,10 +1984,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (draft) html += '<button type="button" class="btn" data-act="t-reshuffle"' + (block ? ' disabled' : '') + '>Reshuffle</button>' +
       '<button type="button" class="btn" data-act="t-discard">Discard</button><button type="button" class="btn primary" data-act="t-saveteams">Save teams</button>';
     else if (teams.length) html += '<button type="button" class="btn" data-act="t-copyteams">Copy teams</button>' + (locked ? '' : '<button type="button" class="btn" data-act="t-edit-teams">Change</button>');
-    html += '</div></div>';
+    html += '</div></div>' + stepper;
     if (!teams.length) {
       html += '<p class="hint">Pairs everyone into teams of two: mixed where the numbers allow, strongest with weakest, so team strengths come out even.</p>' +
-        (block ? '<p class="warnline">' + esc(block) + '</p>' : '') +
+        (block && !fit ? '<p class="warnline">' + esc(block) + '</p>' : '') +
         '<div><button type="button" class="btn primary" data-act="t-make"' + (block ? ' disabled' : '') + '>Make teams</button></div></div>';
       return html;
     }
@@ -1959,7 +1997,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var chip = function (n) {
       var r = tRating(n), gone = !field[n.toLowerCase()];
       return '<button type="button" class="pchip' + (gone ? ' gone' : '') + '" data-act="t-tap" data-name="' + esc(n) + '" aria-pressed="' + (S.tsel === n) + '"' +
-        (gone ? ' title="No longer signed up"' : '') + '>' + esc(n) + '<small>' + esc((r.gender || "?") + (r.ability || "?")) + '</small></button>';
+        (gone ? ' title="Not playing now"' : '') + '>' + esc(n) + '<small>' + esc((r.gender || "?") + (r.ability || "?")) + '</small></button>';
     };
     html += '<div class="teams">' + teams.map(function (x, i) {
       return '<div class="team"><div class="team-head"><span class="tno">' + (i + 1) + '</span>' +
@@ -1971,7 +2009,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (sp.length) html += '<div class="field"><span class="flabel">Not in a team</span><div class="pchips">' + sp.map(chip).join("") + '</div>' +
       '<p class="hint">Tap one, then the player they replace.</p></div>';
     var gone = []; teams.forEach(function (x) { x.players.forEach(function (n) { if (!field[n.toLowerCase()]) gone.push(n); }); });
-    if (gone.length) html += '<p class="warnline">No longer signed up: ' + esc(gone.join(", ")) + '.</p>';
+    if (gone.length) html += '<p class="warnline">Not playing now: ' + esc(gone.join(", ")) + '.</p>';
     return html + '</div>';
   }
   function matchRow(t, f) {
@@ -2197,6 +2235,19 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (a === "t-confirm-no") { S.tconfirm = null; renderTournament(); return; }
     if (a === "t-saveteams") { saveTeamsDraft(t); return; }
     if (a === "t-tap") { tapPlayer(t, act.dataset.name); return; }
+    if (a === "t-size") { saveSize(t, { size: Math.max(2, Math.min(40, tSize(t) + Number(act.dataset.d))) }); return; }
+    if (a === "t-size-auto") { saveSize(t, { size: 0 }, "Teams fit the players"); return; }
+    if (a === "t-sitout") {
+      var nm = act.dataset.name, outNow = sitsOut(t, nm);
+      saveSize(t, { sitOut: outNow ? t.sitOut.filter(function (x) { return x.toLowerCase() !== nm.toLowerCase(); }) : (t.sitOut || []).concat([nm]) },
+        nm + (outNow ? " is playing" : " sits out"));
+      return;
+    }
+    if (a === "t-sitlast") {
+      var last = tField(t.date).slice(-Number(act.dataset.n));
+      saveSize(t, { sitOut: (t.sitOut || []).concat(last) }, last.join(", ") + (last.length === 1 ? " sits" : " sit") + " out");
+      return;
+    }
     if (a === "t-draw") { drawRounds(t, t.format === "Swiss" ? [1] : Array.apply(null, Array(tRounds())).map(function (_, i) { return i + 1; })); return; }
     if (a === "t-drawround") { drawRounds(t, [Number(act.dataset.r)]); return; }
     if (a === "t-redraw") {

@@ -82,14 +82,16 @@ The screens keep text short; this README has the detail.
 Runs a doubles tournament in a session's time slot, for example a charity morning. Tap **Start a tournament**, pick the session, give it a name and **Start**. The session's card on the Sessions tab then links to it.
 
 1. **Players.** Who plays is the session's sign-ups (add a stand-in with **Add**, which adds them to the sign-ups). Rate each player: **F** or **M**, and ability **1** (newer to the game) to **5** (strongest). Ratings save a moment after you tap, are kept for the next tournament, and are never in anything copied to the group. Players to rate are listed first; rated ones are grouped by gender, strongest first. Once the teams are saved the ratings fold away under **Ratings**.
-2. **Teams.** **Make teams** pairs everyone: as many mixed teams as the numbers allow, then strongest with weakest so team strengths (the two abilities added) come out as even as possible. Each team gets a breakfast name. Nothing is saved yet: **Reshuffle** for a different, equally balanced set; tap two players to swap them; rename a team in its box; then **Save teams**. A team that isn't mixed is labelled. An odd number of players must be fixed first (add a stand-in or take someone off).
+   - **Out** beside a player makes them a reserve: still signed up, but not playing. They're listed under **Sitting out**, with **Play** to bring them back.
+2. **Number of teams.** By default it fits the players (30 playing makes 15 teams). Use **−** and **+** to set it yourself, for example 16 teams so there's no bye. When the players and teams don't match, the card says what to do: "16 teams need 32 players and 30 are playing: add 2 stand-ins, or make 15 teams", or "15 teams take 30 players and 33 are playing: sit 3 out…" with **Sit out the last 3 to sign up**. **Fit the players** goes back to the default. An odd number of players with no number set asks you to sit one out or add a stand-in. If teams are already saved and the number changes, tap **Change**, then **Reshuffle**.
+3. **Teams.** **Make teams** pairs everyone: as many mixed teams as the numbers allow, then strongest with weakest so team strengths (the two abilities added) come out as even as possible. Each team gets a breakfast name. Nothing is saved yet: **Reshuffle** for a different, equally balanced set; tap two players to swap them; rename a team in its box; then **Save teams**. A team that isn't mixed is labelled. An odd number of players must be fixed first (add a stand-in or take someone off).
    - If someone drops out, they show dashed under their team, and anyone signed up since shows under **Not in a team**: tap **Change**, tap the newcomer, then the player they replace.
    - Changing who's in a team clears the fixtures, so it isn't allowed once a result is in. Renaming always is.
-3. **Fixtures and results.** **Draw fixtures** makes one round per period (3 by default, so 07:00–07:30, 07:30–08:00, 08:00–08:30 on Sundays). Matches go on the courts booked for the whole of that period, lowest number first, and the card warns when a round is short of courts. With an odd number of teams one team has a bye each round, a different team each time.
+4. **Fixtures and results.** **Draw fixtures** makes one round per period (3 by default, so 07:00–07:30, 07:30–08:00, 08:00–08:30 on Sundays). Matches go on the courts booked for the whole of that period, lowest number first, and the card warns when a round is short of courts. With an odd number of teams one team has a bye each round, a different team each time.
    - **Fixed draw** (default): all rounds drawn at the start, no rematches, so fixtures can be posted beforehand. **Redraw** until a result is in.
    - **Swiss draw** (in Settings): round 1 is drawn at the start; each later round is drawn from the leaderboard once the round before is finished (**Draw round 2**), leaders against leaders, no rematches, the bye to the lowest team that hasn't had one.
    - Tap a match to enter the games each team won (− / + or type), mark a **golden egg**, or move it to another court. **Clear result** undoes it.
-4. **Leaderboard.** Points, then game difference, then games won. Updates as results go in; when every round is in it becomes the **Final leaderboard**, with 🏆 for the winners and 🥄 for last place.
+5. **Leaderboard.** Points, then game difference, then games won. Updates as results go in; when every round is in it becomes the **Final leaderboard**, with 🏆 for the winners and 🥄 for last place.
 
 **Scoring** (change the numbers in **Settings**):
 
@@ -262,7 +264,7 @@ If anything looks wrong, the copy from step 1 has everything as it was.
 
 **Black marks**: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note | Player name | Updated | Updated by. Player is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. Reason is `No-show`, `Late`, `System fault` or `Other`; Status is `Active`, `Disputed` or `Cleared`. The app now writes everything to **Note**; an older **Status note** is shown after it.
 
-**Tournaments**: Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by. Format is `Fixed` or `Swiss`; the rest are points, and golden eggs per team.
+**Tournaments**: Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by | Teams | Sitting out. Format is `Fixed` or `Swiss`; then points, and golden eggs per team. **Teams** is the number of teams to make (blank: fit the players); **Sitting out** lists reserves, one per line.
 
 **Tournament ratings**: Name | Gender | Ability | Updated | Updated by. One row per player name: `M` or `F`, ability 1–5.
 
