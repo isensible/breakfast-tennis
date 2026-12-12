@@ -1778,10 +1778,12 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     });
     return out;
   }
-  function swissPairs(t, round) {
-    var table = standings(t, round - 1), played = {}, byes = {};
-    t.fixtures.forEach(function (f) { if (f.round < round) { if (f.b) { played[f.a + ":" + f.b] = played[f.b + ":" + f.a] = true; } else byes[f.a] = (byes[f.a] || 0) + 1; } });
-    var order = table.map(function (r) { return r.team; }), pairs = [];
+  // Pairs for a round avoiding rematches with fxs (the other rounds' fixtures), in leaderboard order
+  // (Swiss) or a random order (redrawing a fixed draw after the teams changed).
+  function swissPairs(t, round, fxs, random) {
+    var played = {}, byes = {};
+    fxs.forEach(function (f) { if (f.round !== round) { if (f.b) { played[f.a + ":" + f.b] = played[f.b + ":" + f.a] = true; } else byes[f.a] = (byes[f.a] || 0) + 1; } });
+    var order = random ? shuffle(t.teams.map(function (x) { return x.team; })) : standings(t, round - 1).map(function (r) { return r.team; }), pairs = [];
     if (order.length % 2) {
       var least = Math.min.apply(null, order.map(function (n) { return byes[n] || 0; }));
       var bye = order.slice().reverse().filter(function (n) { return (byes[n] || 0) === least; })[0];
@@ -1801,8 +1803,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   }
   function drawRounds(t, rounds) {
     var nos = t.teams.map(function (x) { return x.team; }), fx = [];
-    if (t.format === "Swiss" && rounds[0] > 1) fx = withCourts(t.date, rounds[0], swissPairs(t, rounds[0]));
-    else circleRounds(nos, tRounds()).forEach(function (pairs, i) { if (rounds.indexOf(i + 1) !== -1) fx = fx.concat(withCourts(t.date, i + 1, pairs)); });
+    var keep = t.fixtures.filter(function (f) { return rounds.indexOf(f.round) === -1; });
+    if (!keep.length) circleRounds(nos, tRounds()).forEach(function (pairs, i) { if (rounds.indexOf(i + 1) !== -1) fx = fx.concat(withCourts(t.date, i + 1, pairs)); });
+    else rounds.slice().sort().forEach(function (r) { fx = fx.concat(withCourts(t.date, r, swissPairs(t, r, keep.concat(fx), t.format !== "Swiss"))); });
     write("saveFixtures", { date: t.date, rounds: rounds, fixtures: fx }, rounds.length > 1 ? "Fixtures drawn" : "Round " + rounds[0] + " drawn");
   }
 
@@ -1838,6 +1841,21 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     });
   }
   function finished(t) { for (var r = 1; r <= tRounds(); r++) if (!roundDone(t, r)) return false; return true; }
+  // Rounds with no result yet whose fixtures no longer match the teams (after a change on the day).
+  // For a Swiss draw only rounds already drawn count; later ones are drawn as usual.
+  function staleRounds(t) {
+    if (!t.fixtures.length) return [];
+    var nos = t.teams.map(function (x) { return x.team; }), out = [];
+    for (var r = 1; r <= tRounds(); r++) {
+      var fx = roundFixtures(t, r);
+      if (fx.some(hasResult)) continue;
+      if (!fx.length) { if (t.format !== "Swiss") out.push(r); continue; }
+      var inRound = {};
+      fx.forEach(function (f) { inRound[f.a] = true; if (f.b) inRound[f.b] = true; });
+      if (fx.some(function (f) { return nos.indexOf(f.a) === -1 || (f.b && nos.indexOf(f.b) === -1); }) || nos.some(function (n) { return !inRound[n]; })) out.push(r);
+    }
+    return out;
+  }
 
   // ---------- text for WhatsApp ----------
   function tTitle(t) { var s = SESSIONS[parse(t.date).getDay()]; return t.name + " · " + short(parse(t.date)) + " " + hm(s.start) + "–" + hm(s.end); }
@@ -1910,7 +1928,48 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   // ---------- teams (draft, swaps) ----------
   function teamsFor(t) { return S.tdraft && S.tdraft.date === t.date ? S.tdraft.teams : t.teams; }
   function startDraft(t) {
-    if (!S.tdraft || S.tdraft.date !== t.date) S.tdraft = { date: t.date, teams: t.teams.map(function (x) { return { name: x.name, players: x.players.slice() }; }) };
+    if (!S.tdraft || S.tdraft.date !== t.date) S.tdraft = { date: t.date, teams: t.teams.map(function (x) { return { team: x.team, name: x.name, players: x.players.slice() }; }) };
+  }
+  // A player who didn't turn up: out of their team (and marked as sitting out). Anyone left on their own,
+  // plus anyone playing who isn't in a team, is then placed: with an odd number, one joins a team of two
+  // bookers (making a team of three); the rest are paired with each other by the usual balancing rules,
+  // taking over the numbers and names of the teams they came from. Nothing is saved until Save teams.
+  function noShow(t, name) {
+    var k = name.toLowerCase();
+    t.sitOut = (t.sitOut || []).concat(sitsOut(t, name) ? [] : [name]);
+    startDraft(t);
+    var teams = S.tdraft.teams, freed = [], alone = [], msg = [name + " didn’t turn up"];
+    teams.forEach(function (x) { x.players = x.players.filter(function (n) { return n.toLowerCase() !== k; }); });
+    S.tdraft.teams = teams = teams.filter(function (x) {
+      if (x.players.length >= 2) return true;
+      if (x.players.length === 1) { alone.push(x.players[0]); freed.push(x); }
+      return false;
+    });
+    alone = alone.concat(spares(t).filter(function (n) { return alone.indexOf(n) === -1; }));
+    if (alone.length % 2) {
+      var hasTrio = teams.some(function (x) { return x.players.length === 3; });
+      var mean = teams.reduce(function (s, x) { return s + strength(x.players); }, 0) / (teams.length || 1);
+      var hosts = hasTrio ? [] : teams.filter(function (x) { return x.players.length === 2 && x.players.every(isBooker); });
+      var best = null, bestN = null, bestD = Infinity;
+      hosts.forEach(function (x) { alone.forEach(function (n) {
+        var d = Math.abs(strength(x.players.concat([n])) - mean);
+        if (d < bestD) { bestD = d; best = x; bestN = n; }
+      }); });
+      if (best) { best.players.push(bestN); alone.splice(alone.indexOf(bestN), 1); msg.push(bestN + " joins " + best.name + " (bookers, now taking turns)"); }
+      else msg.push((hasTrio ? "there’s already a team of 3" : "no team of two bookers") + ", so " + alone[0] + " needs placing by hand");
+    }
+    if (alone.length >= 2) {
+      var made = makeTeams(alone.slice(0, alone.length - alone.length % 2), false);
+      made.forEach(function (x, i) {
+        var from = freed[i];
+        if (from) { x.team = from.team; x.name = from.name; }
+        teams.push(x);
+        msg.push(joinNames(x.players) + " paired as " + x.name);
+      });
+    }
+    S.tsel = null;
+    saveSize(t, { sitOut: t.sitOut });
+    toast(msg.join("; ") + ". Check, then Save teams.", 9000);
   }
   function spares(t) {
     var inTeam = {};
@@ -1919,7 +1978,6 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   }
   // Tap one player, then another, to swap them (either may be someone not yet in a team).
   function tapPlayer(t, name) {
-    if (t.fixtures.some(hasResult)) { toast("Results are in, so the teams are fixed."); return; }
     startDraft(t);
     if (!S.tsel) { S.tsel = name; renderTournament(); return; }
     if (S.tsel.toLowerCase() === name.toLowerCase()) { S.tsel = null; renderTournament(); return; }
@@ -1938,12 +1996,12 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   }
   function saveTeamsDraft(t) {
     var d = S.tdraft; if (!d) return;
-    var changed = !t.teams.length || d.teams.length !== t.teams.length || d.teams.some(function (x, i) {
-      return x.players.map(function (n) { return n.toLowerCase(); }).sort().join("|") !== t.teams[i].players.map(function (n) { return n.toLowerCase(); }).sort().join("|");
-    });
+    // Teams coming or going (not just players changing) means the rounds not yet played need redrawing.
+    var nos = function (list) { return list.map(function (x) { return x.team || 0; }).sort().join(","); };
+    var changed = !t.teams.length || nos(d.teams) !== nos(t.teams);
     if (changed && t.fixtures.length && !S.tconfirm) { S.tconfirm = "teams"; renderTournament(); return; }
     S.tconfirm = null; S.tdraft = null; S.tsel = null;
-    write("saveTeams", { date: t.date, teams: d.teams }, changed && t.fixtures.length ? "Teams saved; fixtures cleared" : "Teams saved");
+    write("saveTeams", { date: t.date, teams: d.teams }, changed && t.fixtures.length ? "Teams saved: redraw the rounds not yet played" : "Teams saved");
   }
 
   // ---------- render ----------
@@ -2017,7 +2075,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     html += '</div><div class="actions">';
     if (draft) html += '<button type="button" class="btn" data-act="t-reshuffle"' + (block ? ' disabled' : '') + '>Reshuffle</button>' +
       '<button type="button" class="btn" data-act="t-discard">Discard</button><button type="button" class="btn primary" data-act="t-saveteams">Save teams</button>';
-    else if (teams.length) html += '<button type="button" class="btn" data-act="t-copyteams">Copy teams</button>' + (locked ? '' : '<button type="button" class="btn" data-act="t-edit-teams">Change</button>');
+    else if (teams.length) html += '<button type="button" class="btn" data-act="t-copyteams">Copy teams</button><button type="button" class="btn" data-act="t-edit-teams">Change</button>';
     html += '</div></div>' + stepper;
     if (!teams.length) {
       html += '<p class="hint">Pairs everyone into teams of two: mixed where the numbers allow, strongest with weakest, so team strengths come out even.</p>' +
@@ -2025,8 +2083,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
         '<div><button type="button" class="btn primary" data-act="t-make"' + (block ? ' disabled' : '') + '>Make teams</button></div></div>';
       return html;
     }
-    if (S.tconfirm === "teams") html += '<p class="warnline">Changing who’s in a team clears the fixtures. <button type="button" class="linklike" data-act="t-saveteams">Save and clear fixtures</button> · <button type="button" class="linklike" data-act="t-confirm-no">Keep editing</button></p>';
-    if (!locked) html += '<p class="hint">' + (S.tsel ? 'Now tap who to swap ' + esc(S.tsel) + ' with.' : 'Tap two players to swap them.') + '</p>';
+    if (S.tconfirm === "teams") html += '<p class="warnline">The teams have changed, so the rounds not yet played will need redrawing. Results already in are kept. <button type="button" class="linklike" data-act="t-saveteams">Save teams</button> · <button type="button" class="linklike" data-act="t-confirm-no">Keep editing</button></p>';
+    html += S.tsel ? '<p class="hint">Now tap who to swap ' + esc(S.tsel) + ' with, or <button type="button" class="btn out" data-act="t-noshow">' + esc(S.tsel) + ' didn’t turn up</button></p>'
+      : '<p class="hint">Tap a player to swap them with another, or if they didn’t turn up.' + (locked ? ' Results stay with the team.' : '') + '</p>';
     var field = {}; tField(t.date).forEach(function (n) { field[n.toLowerCase()] = true; });
     var chip = function (n) {
       var r = tRating(n), gone = !field[n.toLowerCase()];
@@ -2073,7 +2132,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
         : 'Draws all ' + tRounds() + ' rounds now: no rematches' + (t.teams.length % 2 ? ', and a different team has the bye each round' : '') + '.') +
         ' Matches go on the courts booked for each period, lowest number first.</p><div><button type="button" class="btn primary" data-act="t-draw">Draw fixtures</button></div></div>';
     }
-    var anyResult = t.fixtures.some(hasResult);
+    var anyResult = t.fixtures.some(hasResult), stale = staleRounds(t);
+    if (stale.length) html += '<p class="warnline">The teams have changed. ' + (stale.length === 1 ? 'Round ' : 'Rounds ') + stale.join(", ") + ' need' + (stale.length === 1 ? 's' : '') +
+      ' redrawing (no rematches; results already in are kept). <button type="button" class="btn primary" data-act="t-redraw-rest">Redraw</button></p>';
     for (var r = 1; r <= tRounds(); r++) {
       var fx = roundFixtures(t, r), games = fx.filter(function (f) { return f.b; });
       var inN = games.filter(hasResult).length, noCourt = games.filter(function (f) { return !f.court; }).length;
@@ -2271,6 +2332,8 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (a === "t-confirm-no") { S.tconfirm = null; renderTournament(); return; }
     if (a === "t-saveteams") { saveTeamsDraft(t); return; }
     if (a === "t-tap") { tapPlayer(t, act.dataset.name); return; }
+    if (a === "t-noshow") { if (S.tsel) noShow(t, S.tsel); return; }
+    if (a === "t-redraw-rest") { drawRounds(t, staleRounds(t)); return; }
     if (a === "t-size") { saveSize(t, { size: Math.max(2, Math.min(40, tSize(t) + Number(act.dataset.d))) }); return; }
     if (a === "t-size-auto") { saveSize(t, { size: 0 }, "Teams fit the players"); return; }
     if (a === "t-sitout") {

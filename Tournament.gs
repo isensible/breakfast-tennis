@@ -203,14 +203,15 @@ function saveRatings(list) {
 /**
  * Save the teams. p = { date, teams: [{ team, name, players: [name, name] }] }. One team may have three
  * players (bookers who take turns, when the numbers are odd).
- * Renaming keeps the fixtures. Changing who is in a team clears the fixtures, so it's refused once any
- * result is in.
+ * teams carry their number to keep it. Players can change at any time (for no-shows on the day).
  */
 function saveTeams(p) {
   return withLock_(() => {
     const date = String(p.date || '');
     if (!readTournaments_().some(t => t.date === date)) throw new Error('That tournament was deleted by someone else.');
-    const seen = {}, teams = [];
+    const seen = {}, teams = [], nos = {};
+    let next = 0;
+    [].concat(p.teams || []).forEach(t => { const n = Number(t.team); if (n > next) next = n; });
     [].concat(p.teams || []).forEach((t, i) => {
       const players = [].concat(t.players || []).map(cleanName_).filter(Boolean);
       if (players.length !== 2 && players.length !== 3) throw new Error('Each team needs two players (one team may have three).');
@@ -220,16 +221,24 @@ function saveTeams(p) {
         if (seen[k]) throw new Error(n + ' is in two teams.');
         seen[k] = true;
       });
-      teams.push({ team: i + 1, name: cleanName_(t.name).slice(0, 40) || 'Team ' + (i + 1), players: players });
+      // A team keeps its number (and so its fixtures and results) when its players change; new teams get the next one.
+      let no = Number(t.team) || 0;
+      if (!(no > 0) || nos[no]) no = ++next;
+      nos[no] = true;
+      teams.push({ team: no, name: cleanName_(t.name).slice(0, 40) || 'Team ' + no, players: players });
     });
     if (teams.length > 40) throw new Error('That’s more teams than courts allow.');
+    // Changing players never touches results: they stay with the team. When teams come or go, the fixtures
+    // not yet played that involve a team that's gone are removed, and so are whole rounds not yet started,
+    // so the page can redraw them.
     const old = readTeams_().filter(t => t.date === date);
-    const key = t => t.team + ':' + t.players.map(n => n.toLowerCase()).sort().join('|');
-    const sameMembers = old.length === teams.length && old.every((o, i) => key(o) === key(teams[i]));
-    if (!sameMembers) {
+    const oldNos = old.map(t => t.team).sort().join(','), newNos = teams.map(t => t.team).sort().join(',');
+    if (oldNos !== newNos) {
       const fx = readFixtures_().filter(f => f.date === date);
-      if (fx.some(hasResult_)) throw new Error('Results are in, so the teams can’t change. Rename them, or clear the results first.');
-      deleteRows_(existing_(FIXTURES, FIXTURES_HEADER), fx);
+      const started = {};
+      fx.forEach(f => { if (hasResult_(f)) started[f.round] = true; });
+      deleteRows_(existing_(FIXTURES, FIXTURES_HEADER), fx.filter(f => !hasResult_(f) &&
+        (!started[f.round] || !nos[f.a] || (f.b && !nos[f.b]))));
     }
     const sh = tSheet_(TEAMS, TEAMS_HEADER);
     deleteRows_(sh, readTeams_().filter(t => t.date === date));
