@@ -1641,6 +1641,14 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   function tField(date) { var t = tour(date); return tSigned(date).filter(function (n) { return !t || !sitsOut(t, n); }); }
   // How many teams to make: the number set, or as many as the players allow.
   function tSize(t) { return t.size || Math.floor(tField(t.date).length / 2); }
+  // Team of three: when the players are one more than two per team, one team can be three bookers who
+  // take turns (a different one sits out each round). On unless switched off in the Teams card.
+  function trioOn(t) { return t.trio !== false; }
+  function isBooker(n) { var p = playerByName(n); return !!(p && p.booker); }
+  function needsTrio(t) { var n = tField(t.date).length; return trioOn(t) && n % 2 === 1 && (!t.size || n === t.size * 2 + 1); }
+  function joinNames(list) { return list.length > 2 ? list.slice(0, -1).join(", ") + " & " + list[list.length - 1] : list.join(" & "); }
+  // Who sits out a round in a team of three: the first player in round 1, the second in round 2, and so on.
+  function sitter(players, round) { return players.length === 3 ? players[(round - 1) % 3] : ""; }
   function tPeriods(date) { return sessionPeriods(SESSIONS[parse(date).getDay()]); }
   // Courts booked for the whole of each period, lowest number first.
   function tCourts(date) {
@@ -1653,12 +1661,20 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   function tRounds() { return CFG.periods || 3; }
   function teamOf(t, no) { return t.teams.filter(function (x) { return x.team === no; })[0] || null; }
   function teamName(t, no) { var x = teamOf(t, no); return x ? x.name : "Team " + no; }
-  function teamPlayers(t, no) { var x = teamOf(t, no); return x ? x.players.join(" & ") : ""; }
+  function teamPlayers(t, no, round) {
+    var x = teamOf(t, no); if (!x) return "";
+    var out = round ? sitter(x.players, round) : "";
+    return out ? joinNames(x.players.filter(function (n) { return n !== out; })) + " (" + out + " sits out)" : joinNames(x.players);
+  }
   function hasResult(f) { return f.ga != null && f.gb != null; }
   function roundFixtures(t, r) { return t.fixtures.filter(function (f) { return f.round === r; }); }
   function roundDone(t, r) { var fx = roundFixtures(t, r); return fx.length > 0 && fx.every(function (f) { return !f.b || hasResult(f); }); }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
-  function strength(players) { return players.reduce(function (s, n) { return s + (tRating(n).ability || 0); }, 0); }
+  // A team's strength is its two abilities added; for a team of three, the average of its pairs.
+  function strength(players) {
+    var sum = players.reduce(function (s, n) { return s + (tRating(n).ability || 0); }, 0);
+    return players.length === 3 ? Math.round(sum * 2 / 3 * 10) / 10 : sum;
+  }
   function isMixed(players) { var g = players.map(function (n) { return tRating(n).gender; }); return g.indexOf("M") !== -1 && g.indexOf("F") !== -1; }
 
   // ---------- pairing ----------
@@ -1666,14 +1682,24 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   // added) as close to each other as possible, which puts the strongest with the weakest. Starts from
   // that pairing (strongest man with weakest woman, and so on), then makes random swaps that don't make
   // it any worse, so Reshuffle gives a different but equally balanced set.
-  function pairCost(teams, maxMixed) {
-    var totals = teams.map(function (t) { return t.a[0] + t.a[1]; });
+  // A team of three (trio) must be all bookers; its strength is the average of its pairs.
+  function pairCost(teams) {
+    var totals = teams.map(function (t) { var s = t.p.reduce(function (a, x) { return a + x.a; }, 0); return t.p.length === 3 ? s * 2 / 3 : s; });
     var mean = totals.reduce(function (s, x) { return s + x; }, 0) / totals.length;
-    var mixed = teams.filter(function (t) { return t.g[0] !== t.g[1]; }).length;
-    return (maxMixed - mixed) * 1000 + totals.reduce(function (s, x) { return s + (x - mean) * (x - mean); }, 0);
+    var unmixed = teams.filter(function (t) { var g = t.p.map(function (x) { return x.g; }); return g.indexOf("M") === -1 || g.indexOf("F") === -1; }).length;
+    var notBookers = teams.reduce(function (s, t) { return s + (t.p.length === 3 ? t.p.filter(function (x) { return !x.b; }).length : 0); }, 0);
+    return notBookers * 1e6 + unmixed * 1000 + totals.reduce(function (s, x) { return s + (x - mean) * (x - mean); }, 0);
   }
-  function makeTeams(names) {
-    var ps = shuffle(names).map(function (n) { var r = tRating(n); return { n: n, g: r.gender, a: r.ability }; });
+  function makeTeams(names, trio) {
+    var ps = shuffle(names).map(function (n) { var r = tRating(n); return { n: n, g: r.gender, a: r.ability, b: isBooker(n) }; });
+    var first = null;
+    if (trio) {   // three bookers, both genders if possible
+      var bk = ps.filter(function (p) { return p.b; });
+      first = bk.slice(0, 3);
+      var f = bk.filter(function (p) { return p.g === "F"; })[0], m = bk.filter(function (p) { return p.g === "M"; })[0];
+      if (f && m) first = [f, m].concat(bk.filter(function (p) { return p !== f && p !== m; }).slice(0, 1));
+      ps = ps.filter(function (p) { return first.indexOf(p) === -1; });
+    }
     var M = ps.filter(function (p) { return p.g === "M"; }), F = ps.filter(function (p) { return p.g === "F"; });
     var big = M.length >= F.length ? M : F, small = big === M ? F : M;
     big.sort(function (x, y) { return y.a - x.a; }); small.sort(function (x, y) { return x.a - y.a; });
@@ -1681,17 +1707,17 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     small.forEach(function (p, i) { slots.push([big[i], p]); });
     var rest = big.slice(small.length);
     for (var i = 0; i < rest.length / 2; i++) slots.push([rest[i], rest[rest.length - 1 - i]]);
-    var teams = slots.map(function (s) { return { p: s, a: [s[0].a, s[1].a], g: [s[0].g, s[1].g] }; });
-    var maxMixed = small.length, cost = pairCost(teams, maxMixed);
-    for (var k = 0; k < 6000 && teams.length > 1; k++) {
+    if (first) slots.push(first);
+    var teams = slots.map(function (s) { return { p: s }; });
+    var cost = pairCost(teams);
+    for (var k = 0; k < 8000 && teams.length > 1; k++) {
       var x = Math.floor(Math.random() * teams.length), y = Math.floor(Math.random() * teams.length);
       if (x === y) continue;
-      var sx = Math.floor(Math.random() * 2), sy = Math.floor(Math.random() * 2), A = teams[x], B = teams[y];
+      var A = teams[x], B = teams[y], sx = Math.floor(Math.random() * A.p.length), sy = Math.floor(Math.random() * B.p.length);
       var t = A.p[sx]; A.p[sx] = B.p[sy]; B.p[sy] = t;
-      A.a[sx] = A.p[sx].a; B.a[sy] = B.p[sy].a; A.g[sx] = A.p[sx].g; B.g[sy] = B.p[sy].g;
-      var c = pairCost(teams, maxMixed);
+      var c = pairCost(teams);
       if (c <= cost + 1e-9) cost = c;
-      else { t = A.p[sx]; A.p[sx] = B.p[sy]; B.p[sy] = t; A.a[sx] = A.p[sx].a; B.a[sy] = B.p[sy].a; A.g[sx] = A.p[sx].g; B.g[sy] = B.p[sy].g; }
+      else { t = A.p[sx]; A.p[sx] = B.p[sy]; B.p[sy] = t; }
     }
     var names2 = shuffle(TEAM_NAMES);
     return teams.map(function (t, i) {
@@ -1706,13 +1732,16 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var fit = sizeFit(t);
     if (fit) return fit.text;
     if (unrated) return "Rate " + plural(unrated, "more player") + " first.";
+    var bk = field.filter(isBooker).length;
+    if (needsTrio(t) && bk < 3) return "A team of 3 needs 3 bookers playing and " + bk + (bk === 1 ? " is" : " are") + ": tick Books courts on the Players tab, add a stand-in, or sit someone out.";
     return "";
   }
   // When the players playing don't make the number of teams: {text, extra (players too many)}, or null.
   function sizeFit(t) {
     var n = tField(t.date).length;
-    if (!t.size) return n % 2 ? { text: n + " players is an odd number: sit one out, add a stand-in, or set the number of teams.", extra: 1 } : null;
+    if (!t.size) return n % 2 && !trioOn(t) ? { text: n + " players is an odd number: sit one out, add a stand-in, or allow a team of 3.", extra: 1 } : null;
     var need = t.size * 2;
+    if (n === need + 1 && trioOn(t)) return null;
     if (n < need) return { text: t.size + " teams need " + need + " players and " + n + " are playing: add " + plural(need - n, "stand-in") + (n >= 4 ? ", or make " + Math.floor(n / 2) + " teams." : "."), extra: 0 };
     if (n > need) return { text: t.size + " teams take " + need + " players and " + n + " are playing: sit " + (n - need) + " out, or make " + Math.floor(n / 2) + " teams.", extra: n - need };
     return null;
@@ -1822,11 +1851,13 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     ];
     if (t.eggs) lines.push("Golden egg 🥚: each team has " + (t.eggs === 1 ? "one" : t.eggs) + ". Tell the organisers before your match starts and your points for that match are doubled" +
       " (a win is " + t.win * 2 + ", a loss still " + t.loss * 2 + "). Once it's cracked, it's cracked.");
+    var three = t.teams.filter(function (x) { return x.players.length === 3; })[0];
+    if (three) lines.push(three.name + " has three players who take turns: " + three.players.map(function (n, i) { return n + " sits out round " + (i + 1); }).slice(0, tRounds()).join(", ") + ".");
     lines.push("Ties on the leaderboard go to game difference, then games won.");
     return lines;
   }
   function teamsText(t) {
-    return tTitle(t) + "\nTeams\n" + t.teams.map(function (x) { return x.team + ". " + x.name + ": " + x.players.join(" & "); }).join("\n");
+    return tTitle(t) + "\nTeams\n" + t.teams.map(function (x) { return x.team + ". " + x.name + ": " + joinNames(x.players) + (x.players.length === 3 ? " (taking turns)" : ""); }).join("\n");
   }
   function fixturesText(t) {
     var ps = tPeriods(t.date), out = [tTitle(t)];
@@ -1834,7 +1865,8 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       var fx = roundFixtures(t, r); if (!fx.length) continue;
       out.push("\nRound " + r + " · " + hm(ps[r - 1].a) + "–" + hm(ps[r - 1].b));
       fx.slice().sort(function (x, y) { return (x.b ? 0 : 1) - (y.b ? 0 : 1) || (x.court || 99) - (y.court || 99); }).forEach(function (f) {
-        out.push(f.b ? (f.court ? "Court " + f.court : "Court tbc") + ": " + teamName(t, f.a) + " v " + teamName(t, f.b) +
+        var sits = [f.a, f.b].map(function (no) { var x = teamOf(t, no); return x ? sitter(x.players, r) : ""; }).filter(Boolean);
+        out.push(f.b ? (f.court ? "Court " + f.court : "Court tbc") + ": " + teamName(t, f.a) + " v " + teamName(t, f.b) + (sits.length ? " (" + sits.join(", ") + " sits out)" : "") +
           (hasResult(f) ? " (" + f.ga + "–" + f.gb + ")" : "") : "Bye: " + teamName(t, f.a));
       });
     }
@@ -1971,6 +2003,8 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       '<button type="button" class="btn icon" data-act="t-size" data-d="1" aria-label="One team more"' + (locked || size >= 40 ? ' disabled' : '') + '>+</button>' +
       '<span class="hint">' + (t.size ? 'set · <button type="button" class="linklike" data-act="t-size-auto"' + (locked ? ' disabled' : '') + '>Fit the players</button>' : 'fits the players') + '</span></div>' +
       (fit ? '<p class="warnline">' + esc(fit.text) + (fit.extra && !locked ? ' <button type="button" class="linklike" data-act="t-sitlast" data-n="' + fit.extra + '">Sit out the last ' + (fit.extra === 1 ? 'to sign up' : fit.extra + ' to sign up') + '</button>' : '') + '</p>' : '') +
+      '<label class="toggle"><input type="checkbox" id="t-trio"' + (trioOn(t) ? ' checked' : '') + (locked ? ' disabled' : '') + '> If the numbers are odd, one team of 3 bookers who take turns' +
+      (needsTrio(t) ? ' <span class="tag">needed</span>' : '') + '</label>' +
       (teams.length && !draft && teams.length !== size && !locked ? '<p class="warnline">' + plural(teams.length, "team") + ' saved. Tap <b>Change</b>, then <b>Reshuffle</b>, to make ' + size + '.</p>' : '');
     if (teams.length) {
       var totals = teams.map(function (x) { return strength(x.players); });
@@ -2002,7 +2036,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     html += '<div class="teams">' + teams.map(function (x, i) {
       return '<div class="team"><div class="team-head"><span class="tno">' + (i + 1) + '</span>' +
         (draft ? '<input type="text" class="t-tname" data-i="' + i + '" maxlength="40" value="' + esc(x.name) + '" aria-label="Team ' + (i + 1) + ' name">' : '<span class="tnm">' + esc(x.name) + '</span>') +
-        '<span class="str" title="Team strength">' + strength(x.players) + (isMixed(x.players) ? '' : ' · <span class="tag plain">not mixed</span>') + '</span></div>' +
+        '<span class="str" title="' + (x.players.length === 3 ? 'Average of its pairs' : 'Team strength') + '">' + strength(x.players) + (isMixed(x.players) ? '' : ' · <span class="tag plain">not mixed</span>') +
+        (x.players.length === 3 ? ' · <span class="tag">3, taking turns</span>' : '') + '</span></div>' +
+        (x.players.length === 3 && x.players.some(function (n) { return !isBooker(n); }) ? '<p class="warnline">Not a booker: ' + esc(x.players.filter(function (n) { return !isBooker(n); }).join(", ")) + '</p>' : '') +
         '<div class="pchips">' + x.players.map(chip).join("") + '</div></div>';
     }).join("") + '</div>';
     var sp = spares(t);
@@ -2016,7 +2052,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (!f.b) return '<div class="bye">Bye · <b>' + esc(teamName(t, f.a)) + '</b> · ' + plural(t.bye, "point") + (roundDone(t, f.round) ? '' : ' when the round’s done') + '</div>';
     var done = hasResult(f), egg = function (on) { return on ? ' <span class="egg" title="Golden egg">🥚</span>' : ''; };
     var side = function (no, cls, won, on) {
-      return '<span class="side ' + cls + (won ? ' won' : '') + '">' + esc(teamName(t, no)) + egg(on) + '<small>' + esc(teamPlayers(t, no)) + '</small></span>';
+      return '<span class="side ' + cls + (won ? ' won' : '') + '">' + esc(teamName(t, no)) + egg(on) + '<small>' + esc(teamPlayers(t, no, f.round)) + '</small></span>';
     };
     return '<button type="button" class="match" data-act="t-result" data-id="' + esc(f.id) + '">' +
       '<span class="ct' + (f.court ? '' : ' none') + '">' + (f.court ? 'Ct ' + f.court : 'Ct ?') + '</span>' +
@@ -2121,7 +2157,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var ps = tPeriods(t.date)[f.round - 1];
     var side = function (k, no, eggKey) {
       var left = eggsLeft(t, no, f.id), on = rs[eggKey];
-      return '<div class="rteam"><div class="rteam-top"><div><b>' + esc(teamName(t, no)) + '</b><div class="hint">' + esc(teamPlayers(t, no)) + '</div></div>' +
+      return '<div class="rteam"><div class="rteam-top"><div><b>' + esc(teamName(t, no)) + '</b><div class="hint">' + esc(teamPlayers(t, no, f.round)) + '</div></div>' +
         '<div class="games"><button type="button" class="btn icon" data-act="t-step" data-k="' + k + '" data-d="-1" aria-label="One game fewer">−</button>' +
         '<input type="number" id="r-' + k + '" min="0" max="99" inputmode="numeric" value="' + esc(rs[k]) + '" aria-label="Games for ' + esc(teamName(t, no)) + '">' +
         '<button type="button" class="btn icon" data-act="t-step" data-k="' + k + '" data-d="1" aria-label="One game more">+</button></div></div>' +
@@ -2228,7 +2264,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (a === "t-make" || a === "t-reshuffle") {
       var block = teamBlock(t.date); if (block) { toast(block); return; }
       if (rTimer) saveRatingsNow();
-      S.tdraft = { date: t.date, teams: makeTeams(tField(t.date)) }; S.tsel = null; S.tconfirm = null; renderTournament(); return;
+      S.tdraft = { date: t.date, teams: makeTeams(tField(t.date), needsTrio(t)) }; S.tsel = null; S.tconfirm = null; renderTournament(); return;
     }
     if (a === "t-discard") { S.tdraft = null; S.tsel = null; S.tconfirm = null; renderTournament(); return; }
     if (a === "t-edit-teams") { startDraft(t); renderTournament(); return; }
@@ -2259,6 +2295,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   }
   function tChange(e) {
     var tg = e.target;
+    if (tg.id === "t-trio") { var tt = tour(); if (tt) saveSize(tt, { trio: tg.checked }, tg.checked ? "A team of 3 is allowed" : "No team of 3"); return true; }
     if (tg.name === "t-pick") { S.tdate = tg.value; S.tdraft = null; S.tsel = null; renderTournament(); return true; }
     if (S.tset) {
       if (tg.name === "ts-format") { readTSettings(); S.tset.format = tg.value; renderSheet(); }

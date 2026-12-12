@@ -8,15 +8,17 @@
  *
  * Tabs (created the first time something is saved; never read into existence):
  *   Tournaments:         Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by |
- *                        Teams | Sitting out
+ *                        Teams | Sitting out | Team of 3
  *                        Format is Fixed (all rounds drawn at the start) or Swiss (each round drawn from the
  *                        leaderboard once the one before is finished). Win/Draw/Loss/Bye are points.
  *                        Golden eggs is how many each team may play: an egg doubles that match's points.
  *                        Teams is how many teams to make (blank: as many as the players allow). Sitting out
- *                        is signed-up players not playing (reserves), one per line.
+ *                        is signed-up players not playing (reserves), one per line. Team of 3 is No to stop
+ *                        an odd number of players making one team of three bookers, who take turns.
  *   Tournament ratings:  Name | Gender | Ability | Updated | Updated by
  *                        One row per player name, kept between tournaments. Gender M or F, ability 1–5.
- *   Tournament teams:    Date | Team | Team name | Player 1 | Player 2 | Updated | Updated by
+ *   Tournament teams:    Date | Team | Team name | Player 1 | Player 2 | Updated | Updated by | Player 3
+ *                        Player 3 is filled in only for a team of three.
  *   Tournament fixtures: Date | Round | Court | Team A | Team B | Games A | Games B | Golden egg A |
  *                        Golden egg B | Updated | Updated by | ID
  *                        Teams by number. Team B blank is a bye. Court 0 or blank: no court yet.
@@ -24,11 +26,11 @@
 
 const TOURNAMENTS = 'Tournaments';
 const TOURNAMENTS_HEADER = ['Date', 'Name', 'Format', 'Win', 'Draw', 'Loss', 'Bye', 'Golden eggs', 'Updated', 'Updated by',
-  'Teams', 'Sitting out'];
+  'Teams', 'Sitting out', 'Team of 3'];
 const RATINGS = 'Tournament ratings';
 const RATINGS_HEADER = ['Name', 'Gender', 'Ability', 'Updated', 'Updated by'];
 const TEAMS = 'Tournament teams';
-const TEAMS_HEADER = ['Date', 'Team', 'Team name', 'Player 1', 'Player 2', 'Updated', 'Updated by'];
+const TEAMS_HEADER = ['Date', 'Team', 'Team name', 'Player 1', 'Player 2', 'Updated', 'Updated by', 'Player 3'];
 const FIXTURES = 'Tournament fixtures';
 const FIXTURES_HEADER = ['Date', 'Round', 'Court', 'Team A', 'Team B', 'Games A', 'Games B', 'Golden egg A', 'Golden egg B',
   'Updated', 'Updated by', 'ID'];
@@ -79,6 +81,7 @@ function readTournaments_() {
     format: /^swiss/i.test(String(r[2]).trim()) ? 'Swiss' : 'Fixed',
     win: num_(r[3], T_DEFAULTS.win), draw: num_(r[4], T_DEFAULTS.draw), loss: num_(r[5], T_DEFAULTS.loss),
     bye: num_(r[6], T_DEFAULTS.bye), eggs: num_(r[7], T_DEFAULTS.eggs),
+    trio: !/^no/i.test(String(r[12] || '').trim()),
     size: num_(r[10], 0), sitOut: String(r[11] || '').split(/\n/).map(cleanName_).filter(Boolean), row: i + 2,
   })).filter(t => t.date);
 }
@@ -98,7 +101,7 @@ function readRatings_() {
 function readTeams_() {
   return rows_(TEAMS, TEAMS_HEADER).map((r, i) => ({
     date: normDate_(r[0]), team: Number(r[1]), name: cleanName_(r[2]),
-    players: [cleanName_(r[3]), cleanName_(r[4])].filter(Boolean), row: i + 2,
+    players: [cleanName_(r[3]), cleanName_(r[4]), cleanName_(r[7])].filter(Boolean), row: i + 2,
   })).filter(t => t.date && t.team > 0);
 }
 
@@ -118,7 +121,7 @@ function hasResult_(f) { return f.ga != null || f.gb != null; }
 // ---------- API called from the page ----------
 
 /**
- * Start or change a tournament. t = { date, name?, format?, win?, draw?, loss?, bye?, eggs?, size?, sitOut? }.
+ * Start or change a tournament. t = { date, name?, format?, win?, draw?, loss?, bye?, eggs?, size?, sitOut?, trio? }.
  * size is how many teams to make ('' or 0: as many as the players allow); sitOut the names not playing.
  * Anything left out is kept as it was.
  */
@@ -146,7 +149,8 @@ function saveTournament(t) {
       if (!(size === 0 || (size >= 2 && size <= 40 && Math.floor(size) === size))) throw new Error('Teams must be a whole number from 2 to 40.');
     }
     const sitOut = t.sitOut != null ? [].concat(t.sitOut).map(cleanName_).filter(Boolean).slice(0, 200) : old ? old.sitOut : [];
-    values.push(size || '', sitOut.join('\n'));
+    const trio = t.trio != null ? !!t.trio : old ? old.trio : true;
+    values.push(size || '', sitOut.join('\n'), trio ? 'Yes' : 'No');
     if (values[3] < values[4] || values[4] < values[5]) throw new Error('A win must be worth at least a draw, and a draw at least a loss.');
     if (old && format !== old.format && readFixtures_().some(f => f.date === date)) {
       throw new Error('Clear the fixtures before changing the format.');
@@ -197,7 +201,8 @@ function saveRatings(list) {
 }
 
 /**
- * Save the teams. p = { date, teams: [{ team, name, players: [name, name] }] }.
+ * Save the teams. p = { date, teams: [{ team, name, players: [name, name] }] }. One team may have three
+ * players (bookers who take turns, when the numbers are odd).
  * Renaming keeps the fixtures. Changing who is in a team clears the fixtures, so it's refused once any
  * result is in.
  */
@@ -208,7 +213,8 @@ function saveTeams(p) {
     const seen = {}, teams = [];
     [].concat(p.teams || []).forEach((t, i) => {
       const players = [].concat(t.players || []).map(cleanName_).filter(Boolean);
-      if (players.length !== 2) throw new Error('Each team needs two players.');
+      if (players.length !== 2 && players.length !== 3) throw new Error('Each team needs two players (one team may have three).');
+      if (players.length === 3 && teams.some(x => x.players.length === 3)) throw new Error('Only one team can have three players.');
       players.forEach(n => {
         const k = n.toLowerCase();
         if (seen[k]) throw new Error(n + ' is in two teams.');
@@ -229,7 +235,7 @@ function saveTeams(p) {
     deleteRows_(sh, readTeams_().filter(t => t.date === date));
     const me = userEmail_(), now = new Date();
     if (teams.length) sh.getRange(sh.getLastRow() + 1, 1, teams.length, TEAMS_HEADER.length)
-      .setValues(teams.map(t => [date, t.team, t.name, t.players[0], t.players[1], now, me]));
+      .setValues(teams.map(t => [date, t.team, t.name, t.players[0], t.players[1], now, me, t.players[2] || '']));
   });
 }
 
