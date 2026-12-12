@@ -22,6 +22,9 @@
  *               Players is a headcount an admin typed in (blank if none), used for working out courts when
  *               it's more than the names; it's separate from Poll votes and never stops a save.
  *
+ * Tournaments (Tournament.gs) add four more tabs when first used: Tournaments, Tournament ratings,
+ * Tournament teams and Tournament fixtures.
+ *
  * Bookings and black marks refer to players by ID; the name columns are only there to make
  * the sheet readable, and are refreshed whenever a player is renamed.
  *
@@ -48,7 +51,7 @@
 // Versions. Bump APP_VERSION with every new deployment: open pages compare it with the version they
 // loaded and offer a reload. EXTENSION_VERSION is the latest Eggstension (its manifest.json "version"):
 // the app tells anyone opening it from an older Eggstension to update.
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const EXTENSION_VERSION = '1.5.0';
 
 const LOOKBACK_DAYS = 56;     // how far back the page loads bookings
@@ -148,6 +151,7 @@ function getData() {
     marks: marks.filter(m => m.status !== MARK_CLEARED || m.date >= clearedSince),
     standing: standing_(marks, players, config, today),
     signups: readSignups_().filter(x => x.date >= since),
+    tournament: readTournamentData_(since),   // Tournament.gs
   };
 }
 

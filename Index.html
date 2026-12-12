@@ -253,6 +253,67 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .pill.disputed { background: var(--court-soft); color: var(--court); }
 .pill.cleared { border: 1px solid var(--line); color: var(--muted); }
 .pill.spent { border: 1px solid var(--warn); color: var(--warn); }
+/* Tournament */
+@media (max-width: 420px) { .tabs button { padding: 7px 9px; } }
+.tlist { display: grid; }
+.trow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.trow .tname { flex: 1 1 70px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 6px 0; min-width: 30px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--court); color: var(--court-ink); }
+.tgroup { font-family: var(--display); font-weight: 700; font-size: 1.1rem; margin: 6px 0 0; display: flex; gap: 8px; align-items: baseline; }
+.tgroup .sub { margin: 0; }
+.teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.team { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 6px; background: var(--bg); }
+.team-head { display: flex; align-items: center; gap: 8px; }
+.team-head .tno { font-family: var(--display); font-weight: 700; color: var(--muted); min-width: 1.2em; }
+.team-head .tnm { font-weight: 600; flex: 1; min-width: 0; }
+.team-head input { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-weight: 600; }
+.team-head .str { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.pchips { display: flex; flex-wrap: wrap; gap: 5px; }
+.pchip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: .88rem; font-weight: 500; }
+.pchip small { color: var(--muted); margin-left: 5px; font-variant-numeric: tabular-nums; }
+.pchip[aria-pressed="true"] { background: var(--ball); border-color: var(--ball); color: var(--ball-ink); }
+.pchip[aria-pressed="true"] small { color: var(--ball-ink); }
+.pchip.gone { border-style: dashed; border-color: var(--warn); color: var(--warn); }
+.round { display: grid; gap: 6px; }
+.round + .round { border-top: 1px solid var(--line); padding-top: 12px; }
+.round-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.round-head h3 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.25rem; }
+.round-head .time, .round-head .prog { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.round-head .spacer { flex: 1; }
+.match { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; text-align: left;
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 10px; }
+.match:hover { border-color: var(--court); }
+.match .ct { font-family: var(--display); font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.match .ct.none { color: var(--warn); }
+.match .side { min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: .92rem; line-height: 1.25; }
+.match .side small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
+.match .side.b { text-align: right; }
+.match .side.won { color: var(--court); }
+.match .sc { font-family: var(--display); font-weight: 700; font-size: 1.25rem; font-variant-numeric: tabular-nums; min-width: 3em; text-align: center; }
+.match .sc.empty { color: var(--court); font-size: .85rem; font-family: var(--body); font-weight: 600; text-decoration: underline; }
+.bye { color: var(--muted); font-size: .9rem; padding: 2px 10px; }
+.egg { font-size: .85em; }
+.board-t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.board-t th { text-align: right; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.board-t td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.board-t th.l, .board-t td.l { text-align: left; }
+.board-t td.l b { display: block; font-weight: 600; }
+.board-t td.l small { color: var(--muted); font-size: .8rem; }
+.board-t td.pts { font-family: var(--display); font-weight: 700; font-size: 1.15rem; }
+.board-t td.pos { font-family: var(--display); font-weight: 700; color: var(--muted); text-align: left; width: 1.8em; }
+.board-t tr.lead td { background: var(--court-soft); }
+.rteam { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rteam-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.games { display: flex; align-items: center; gap: 6px; }
+.games input { width: 3.6em; text-align: center; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+  font-family: var(--display); font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pts-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.field input[type="number"] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.rules { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.warnline { color: var(--warn); font-weight: 600; font-size: .9rem; margin: 0; }
 </style>
 </head>
 <body data-viewer="<?= viewer ?>" data-version="<?= version ?>" data-url="<?= appUrl ?>">
@@ -266,6 +327,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       <button id="tab-sessions" role="tab" aria-selected="true" data-tab="sessions">Sessions</button>
       <button id="tab-players" role="tab" aria-selected="false" data-tab="players">Players</button>
       <button id="tab-marks" role="tab" aria-selected="false" data-tab="marks">Marks</button>
+      <button id="tab-tournament" role="tab" aria-selected="false" data-tab="tournament">Tournament</button>
     </div>
   </header>
 
@@ -301,6 +363,8 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   <section id="view-marks" class="stack" hidden>
     <div class="panel" id="marks"></div>
   </section>
+
+  <section id="view-tournament" class="stack" hidden></section>
   <footer class="foot" id="foot"></footer>
 </div>
 
@@ -337,7 +401,18 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     ban: null,         // club ban ("Mark as banned")
     pick: null,        // "Who is this?" for a sign-up name: {date, name, q}
     player: null,      // player being edited
-    tab: "sessions", query: ""
+    tab: "sessions", query: "",
+    // Tournaments
+    ratings: {},       // lower-case name -> {name, gender: 'M'|'F'|'', ability: 0-5}
+    rdraft: {},        // ratings changed here, not saved yet (saved a moment after the last tap)
+    tours: {},         // date -> {date, name, format, win, draw, loss, bye, eggs, teams: [{team, name, players}], fixtures: [...]}
+    tdate: null,       // tournament shown
+    tdraft: null,      // teams being made or changed, not saved: {date, teams: [{name, players}]}
+    tsel: null,        // player tapped first, to swap with the next one tapped
+    tconfirm: null,    // "teams": saving would clear the fixtures
+    result: null,      // result sheet
+    tset: null,        // tournament settings sheet
+    copySheet: null    // text to copy by hand when the clipboard isn't allowed
   };
   var saveTimers = {};
 
@@ -490,6 +565,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     S.bookings = data.bookings;
     S.marks = data.marks || [];
     S.standing = data.standing || {};
+    var tdata = data.tournament || {};
+    S.ratings = {}; (tdata.ratings || []).forEach(function (r) { S.ratings[r.name.toLowerCase()] = r; });
+    S.tours = {}; (tdata.tournaments || []).forEach(function (t) { S.tours[t.date] = t; });
+    if (S.tdraft && !S.tours[S.tdraft.date]) S.tdraft = null;
     S.signups = {}; (data.signups || []).forEach(function (x) { S.signups[x.date] = { poll: x.poll || [], names: x.names || [], votes: x.votes || 0, manual: x.manual || 0 }; });
     var first = !S.loaded;
     if (first) { S.loaded = true; S.weekStart = mondayOf(parse(data.today)); }
@@ -722,6 +801,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       else if (locked) chip = '<span class="chip plain">Opens ' + short(addDays(d, -CFG.bookAheadDays)) + '</span>';
       else if (daysOut === CFG.bookAheadDays) chip = '<span class="chip">Opened today</span>';
 
+      if (S.tours[date]) chip += '<button type="button" class="chip" data-act="t-goto" data-date="' + date + '" style="border:0">' + esc(S.tours[date].name) + ' ›</button>';
       return '<article class="session' + (past ? ' past' : '') + '">' +
         '<div class="session-head"><h2>' + short(d) + '</h2><span class="time">' + hm(s.start) + '–' + hm(s.end) + '</span>' + chip +
         '<span class="count"><span class="hc" id="headcount-' + date + '">' + headCount(date, booked) + '</span></span></div>' +
@@ -1462,9 +1542,12 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       return '<option value="' + esc(p.id) + '"' + (p.id === selected ? ' selected' : '') + '>' + esc(p.name) + '</option>';
     }).join("");
   }
-  function closeSheets() { S.edit = null; S.mark = null; S.ban = null; S.pick = null; S.player = null; renderSheet(); }
+  function closeSheets() { S.edit = null; S.mark = null; S.ban = null; S.pick = null; S.player = null; S.result = null; S.tset = null; S.copySheet = null; renderSheet(); }
   function renderSheet() {
     var w = $("sheetwrap");
+    if (S.copySheet) { renderCopySheet(); return; }
+    if (S.result) { renderResultSheet(); return; }
+    if (S.tset) { renderTSettingsSheet(); return; }
     if (S.mark) { renderMarkSheet(); return; }
     if (S.ban) { renderBanSheet(); return; }
     if (S.pick) { renderPickSheet(); return; }
@@ -1530,13 +1613,634 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     write("deleteBooking", ed.id, "Booking deleted");
   }
 
+  // ---------- tournaments ----------
+  // A tournament takes over a session: its sign-ups are the players. Admins rate them (gender, ability
+  // 1–5); "Make teams" pairs them into balanced mixed teams, "Draw fixtures" gives one round per
+  // period on the courts booked for it, results go in by tapping a match, and the leaderboard follows.
+  // The pairing and draw run here so they can be looked at, reshuffled and swapped before saving.
+  var MAX_ABILITY = 5;
+  var TEAM_NAMES = ["Poached Eggs", "Full English", "Hash Browns", "Eggs Benedict", "Smashed Avos", "Crumpets", "Kippers",
+    "Bacon Butties", "Croissants", "Porridge Oats", "Black Pudding", "Soldiers", "Pancakes", "Kedgeree", "Marmalade", "Waffles",
+    "Muffins", "Bagels", "Fried Bread", "Scrambled Eggs", "Granola", "French Toast", "Beans on Toast", "Sausage Sarnies",
+    "Shakshuka", "Danish Pastries", "Bircher Muesli", "Toast and Jam", "Flat Whites", "Hollandaise", "Grilled Tomatoes",
+    "Espressos", "Brunch Club", "Fruit Salad", "Pain au Choc", "Oat Lattes", "Builders Tea", "Egg Cups", "Toast Racks", "Teapots"];
+  var rTimer = null;
+  function tour(date) { return S.tours[date || S.tdate] || null; }
+  function tRating(name) {
+    var k = String(name).toLowerCase();
+    return S.rdraft[k] || S.ratings[k] || { name: name, gender: "", ability: 0 };
+  }
+  function rated(name) { var r = tRating(name); return !!(r.gender && r.ability); }
+  function tField(date) { return allNames(date).filter(function (n) { return !isYou(n); }); }
+  function tPeriods(date) { return sessionPeriods(SESSIONS[parse(date).getDay()]); }
+  // Courts booked for the whole of each period, lowest number first.
+  function tCourts(date) {
+    return tPeriods(date).map(function (p) {
+      var out = [];
+      for (var c = 1; c <= CFG.courts; c++) if (coverage(courtBookings(date, c), p.a, p.b) === "full") out.push(c);
+      return out;
+    });
+  }
+  function tRounds() { return CFG.periods || 3; }
+  function teamOf(t, no) { return t.teams.filter(function (x) { return x.team === no; })[0] || null; }
+  function teamName(t, no) { var x = teamOf(t, no); return x ? x.name : "Team " + no; }
+  function teamPlayers(t, no) { var x = teamOf(t, no); return x ? x.players.join(" & ") : ""; }
+  function hasResult(f) { return f.ga != null && f.gb != null; }
+  function roundFixtures(t, r) { return t.fixtures.filter(function (f) { return f.round === r; }); }
+  function roundDone(t, r) { var fx = roundFixtures(t, r); return fx.length > 0 && fx.every(function (f) { return !f.b || hasResult(f); }); }
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  function strength(players) { return players.reduce(function (s, n) { return s + (tRating(n).ability || 0); }, 0); }
+  function isMixed(players) { var g = players.map(function (n) { return tRating(n).gender; }); return g.indexOf("M") !== -1 && g.indexOf("F") !== -1; }
+
+  // ---------- pairing ----------
+  // Balanced means: as many mixed teams as the numbers allow, then team strengths (the two abilities
+  // added) as close to each other as possible, which puts the strongest with the weakest. Starts from
+  // that pairing (strongest man with weakest woman, and so on), then makes random swaps that don't make
+  // it any worse, so Reshuffle gives a different but equally balanced set.
+  function pairCost(teams, maxMixed) {
+    var totals = teams.map(function (t) { return t.a[0] + t.a[1]; });
+    var mean = totals.reduce(function (s, x) { return s + x; }, 0) / totals.length;
+    var mixed = teams.filter(function (t) { return t.g[0] !== t.g[1]; }).length;
+    return (maxMixed - mixed) * 1000 + totals.reduce(function (s, x) { return s + (x - mean) * (x - mean); }, 0);
+  }
+  function makeTeams(names) {
+    var ps = shuffle(names).map(function (n) { var r = tRating(n); return { n: n, g: r.gender, a: r.ability }; });
+    var M = ps.filter(function (p) { return p.g === "M"; }), F = ps.filter(function (p) { return p.g === "F"; });
+    var big = M.length >= F.length ? M : F, small = big === M ? F : M;
+    big.sort(function (x, y) { return y.a - x.a; }); small.sort(function (x, y) { return x.a - y.a; });
+    var slots = [];
+    small.forEach(function (p, i) { slots.push([big[i], p]); });
+    var rest = big.slice(small.length);
+    for (var i = 0; i < rest.length / 2; i++) slots.push([rest[i], rest[rest.length - 1 - i]]);
+    var teams = slots.map(function (s) { return { p: s, a: [s[0].a, s[1].a], g: [s[0].g, s[1].g] }; });
+    var maxMixed = small.length, cost = pairCost(teams, maxMixed);
+    for (var k = 0; k < 6000 && teams.length > 1; k++) {
+      var x = Math.floor(Math.random() * teams.length), y = Math.floor(Math.random() * teams.length);
+      if (x === y) continue;
+      var sx = Math.floor(Math.random() * 2), sy = Math.floor(Math.random() * 2), A = teams[x], B = teams[y];
+      var t = A.p[sx]; A.p[sx] = B.p[sy]; B.p[sy] = t;
+      A.a[sx] = A.p[sx].a; B.a[sy] = B.p[sy].a; A.g[sx] = A.p[sx].g; B.g[sy] = B.p[sy].g;
+      var c = pairCost(teams, maxMixed);
+      if (c <= cost + 1e-9) cost = c;
+      else { t = A.p[sx]; A.p[sx] = B.p[sy]; B.p[sy] = t; A.a[sx] = A.p[sx].a; B.a[sy] = B.p[sy].a; A.g[sx] = A.p[sx].g; B.g[sy] = B.p[sy].g; }
+    }
+    var names2 = shuffle(TEAM_NAMES);
+    return teams.map(function (t, i) {
+      var pl = t.p.slice().sort(function (a, b) { return b.a - a.a; }).map(function (p) { return p.n; });
+      return { name: names2[i % names2.length] + (i >= names2.length ? " " + (Math.floor(i / names2.length) + 1) : ""), players: pl };
+    }).sort(function (a, b) { return strength(b.players) - strength(a.players); });
+  }
+  // What stops teams being made, or "".
+  function teamBlock(date) {
+    var field = tField(date), unrated = field.filter(function (n) { return !rated(n); }).length;
+    if (field.length < 4) return "Needs at least 4 players signed up.";
+    if (unrated) return "Rate " + plural(unrated, "more player") + " first.";
+    if (field.length % 2) return field.length + " players is an odd number: add a stand-in or take someone off the sign-ups.";
+    return "";
+  }
+
+  // ---------- draw ----------
+  // Fixed: the circle method, so no team meets another twice and the bye (with an odd number of teams)
+  // goes to a different team each round. Swiss: round 1 the same; each later round pairs teams in
+  // leaderboard order, avoiding rematches, with the bye going to the lowest team that hasn't had one.
+  function circleRounds(nos, rounds) {
+    var arr = shuffle(nos);
+    if (arr.length % 2) arr.push(0);
+    var n = arr.length, out = [];
+    for (var r = 0; r < Math.min(rounds, n - 1); r++) {
+      var ms = [];
+      for (var i = 0; i < n / 2; i++) ms.push([arr[i], arr[n - 1 - i]]);
+      out.push(ms);
+      arr = [arr[0], arr[n - 1]].concat(arr.slice(1, n - 1));
+    }
+    return out;
+  }
+  function withCourts(date, round, pairs) {
+    var courts = tCourts(date)[round - 1] || [], k = 0, out = [];
+    pairs.forEach(function (p) {
+      var a = p[0], b = p[1];
+      if (!a) { a = b; b = 0; }
+      out.push({ round: round, a: a, b: b, court: b ? courts[k++] || 0 : 0 });
+    });
+    return out;
+  }
+  function swissPairs(t, round) {
+    var table = standings(t, round - 1), played = {}, byes = {};
+    t.fixtures.forEach(function (f) { if (f.round < round) { if (f.b) { played[f.a + ":" + f.b] = played[f.b + ":" + f.a] = true; } else byes[f.a] = (byes[f.a] || 0) + 1; } });
+    var order = table.map(function (r) { return r.team; }), pairs = [];
+    if (order.length % 2) {
+      var least = Math.min.apply(null, order.map(function (n) { return byes[n] || 0; }));
+      var bye = order.slice().reverse().filter(function (n) { return (byes[n] || 0) === least; })[0];
+      order = order.filter(function (n) { return n !== bye; });
+      pairs.push([bye, 0]);
+    }
+    function pairUp(list, strict) {
+      if (!list.length) return [];
+      for (var j = 1; j < list.length; j++) {
+        if (strict && played[list[0] + ":" + list[j]]) continue;
+        var rest = pairUp(list.slice(1, j).concat(list.slice(j + 1)), strict);
+        if (rest) return [[list[0], list[j]]].concat(rest);
+      }
+      return null;
+    }
+    return (pairUp(order, true) || pairUp(order, false)).concat(pairs);
+  }
+  function drawRounds(t, rounds) {
+    var nos = t.teams.map(function (x) { return x.team; }), fx = [];
+    if (t.format === "Swiss" && rounds[0] > 1) fx = withCourts(t.date, rounds[0], swissPairs(t, rounds[0]));
+    else circleRounds(nos, tRounds()).forEach(function (pairs, i) { if (rounds.indexOf(i + 1) !== -1) fx = fx.concat(withCourts(t.date, i + 1, pairs)); });
+    write("saveFixtures", { date: t.date, rounds: rounds, fixtures: fx }, rounds.length > 1 ? "Fixtures drawn" : "Round " + rounds[0] + " drawn");
+  }
+
+  // ---------- scoring ----------
+  // Win, draw and loss points from the tournament's settings; a golden egg doubles that team's points
+  // for the match. A bye scores its points once the rest of its round is finished.
+  function matchPoints(t, f, side) {
+    var mine = side === "a" ? f.ga : f.gb, theirs = side === "a" ? f.gb : f.ga;
+    var p = mine > theirs ? t.win : mine === theirs ? t.draw : t.loss;
+    return p * ((side === "a" ? f.ea : f.eb) ? 2 : 1);
+  }
+  function eggsLeft(t, no, exceptId) {
+    var used = t.fixtures.filter(function (f) { return f.id !== exceptId && ((f.a === no && f.ea) || (f.b === no && f.eb)); }).length;
+    return Math.max(0, t.eggs - used);
+  }
+  // Leaderboard rows after the given round (all rounds if left out), best first.
+  function standings(t, upTo) {
+    var rows = {};
+    t.teams.forEach(function (x) { rows[x.team] = { team: x.team, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, byes: 0, eggs: 0 }; });
+    t.fixtures.forEach(function (f) {
+      if (upTo && f.round > upTo) return;
+      if (!f.b) { if (rows[f.a] && roundDone(t, f.round)) { rows[f.a].pts += t.bye; rows[f.a].byes++; } return; }
+      if (!hasResult(f)) return;
+      [["a", f.a, f.ga, f.gb, f.ea], ["b", f.b, f.gb, f.ga, f.eb]].forEach(function (s) {
+        var r = rows[s[1]]; if (!r) return;
+        r.p++; r.gf += s[2]; r.ga += s[3]; r.pts += matchPoints(t, f, s[0]);
+        if (s[2] > s[3]) r.w++; else if (s[2] === s[3]) r.d++; else r.l++;
+        if (s[4]) r.eggs++;
+      });
+    });
+    return Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (x, y) {
+      return y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || teamName(t, x.team).localeCompare(teamName(t, y.team));
+    });
+  }
+  function finished(t) { for (var r = 1; r <= tRounds(); r++) if (!roundDone(t, r)) return false; return true; }
+
+  // ---------- text for WhatsApp ----------
+  function tTitle(t) { var s = SESSIONS[parse(t.date).getDay()]; return t.name + " · " + short(parse(t.date)) + " " + hm(s.start) + "–" + hm(s.end); }
+  function rulesText(t) {
+    var ps = tPeriods(t.date);
+    var lines = [
+      "Teams of two, balanced by the organisers. " + plural(tRounds(), "round") + ", one per period (" + ps.map(function (p) { return hm(p.a) + "–" + hm(p.b); }).join(", ") + "), each a timed set.",
+      "When time is called, finish the point you're on. More games wins; level games is a draw.",
+      "Points: win " + t.win + ", draw " + t.draw + ", loss " + t.loss + (t.loss ? ", so everyone scores for getting up early" : "") + "." +
+        (t.teams.length % 2 ? " A bye scores " + t.bye + "." : ""),
+    ];
+    if (t.eggs) lines.push("Golden egg 🥚: each team has " + (t.eggs === 1 ? "one" : t.eggs) + ". Tell the organisers before your match starts and your points for that match are doubled" +
+      " (a win is " + t.win * 2 + ", a loss still " + t.loss * 2 + "). Once it's cracked, it's cracked.");
+    lines.push("Ties on the leaderboard go to game difference, then games won.");
+    return lines;
+  }
+  function teamsText(t) {
+    return tTitle(t) + "\nTeams\n" + t.teams.map(function (x) { return x.team + ". " + x.name + ": " + x.players.join(" & "); }).join("\n");
+  }
+  function fixturesText(t) {
+    var ps = tPeriods(t.date), out = [tTitle(t)];
+    for (var r = 1; r <= tRounds(); r++) {
+      var fx = roundFixtures(t, r); if (!fx.length) continue;
+      out.push("\nRound " + r + " · " + hm(ps[r - 1].a) + "–" + hm(ps[r - 1].b));
+      fx.slice().sort(function (x, y) { return (x.b ? 0 : 1) - (y.b ? 0 : 1) || (x.court || 99) - (y.court || 99); }).forEach(function (f) {
+        out.push(f.b ? (f.court ? "Court " + f.court : "Court tbc") + ": " + teamName(t, f.a) + " v " + teamName(t, f.b) +
+          (hasResult(f) ? " (" + f.ga + "–" + f.gb + ")" : "") : "Bye: " + teamName(t, f.a));
+      });
+    }
+    return out.join("\n");
+  }
+  function boardText(t) {
+    var done = finished(t);
+    return tTitle(t) + "\n" + (done ? "Final leaderboard" : "Leaderboard") + "\n" + standings(t).map(function (r, i, all) {
+      var gd = r.gf - r.ga;
+      return (i + 1) + ". " + teamName(t, r.team) + " (" + teamPlayers(t, r.team) + ") " + r.pts + " pts" + (r.p ? ", " + (gd > 0 ? "+" : "") + gd : "") +
+        (done && i === 0 ? " 🏆" : done && i === all.length - 1 && all.length > 2 ? " 🥄" : "");
+    }).join("\n");
+  }
+  function tCopy(text, what) {
+    function fallback() { S.copySheet = { text: text, what: what }; renderSheet(); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast(what + " copied"); }, fallback);
+      else fallback();
+    } catch (e) { fallback(); }
+  }
+
+  // ---------- ratings ----------
+  function rate(name, patch) {
+    var cur = tRating(name), k = name.toLowerCase();
+    S.rdraft[k] = { name: name, gender: patch.gender != null ? patch.gender : cur.gender, ability: patch.ability != null ? patch.ability : cur.ability };
+    renderTournament();
+    clearTimeout(rTimer); rTimer = setTimeout(saveRatingsNow, 1200);
+  }
+  function saveRatingsNow() {
+    clearTimeout(rTimer); rTimer = null;
+    var sent = {}, list = Object.keys(S.rdraft).map(function (k) { sent[k] = S.rdraft[k]; return S.rdraft[k]; });
+    if (!list.length) return;
+    S.busy = true;
+    call("saveRatings", list).then(function (data) {
+      S.busy = false;
+      Object.keys(sent).forEach(function (k) { if (S.rdraft[k] === sent[k]) delete S.rdraft[k]; });
+      apply(data);
+    }).catch(function (e) { S.busy = false; toast("Ratings not saved: " + errMsg(e)); });
+  }
+
+  // ---------- teams (draft, swaps) ----------
+  function teamsFor(t) { return S.tdraft && S.tdraft.date === t.date ? S.tdraft.teams : t.teams; }
+  function startDraft(t) {
+    if (!S.tdraft || S.tdraft.date !== t.date) S.tdraft = { date: t.date, teams: t.teams.map(function (x) { return { name: x.name, players: x.players.slice() }; }) };
+  }
+  function spares(t) {
+    var inTeam = {};
+    teamsFor(t).forEach(function (x) { x.players.forEach(function (n) { inTeam[n.toLowerCase()] = true; }); });
+    return tField(t.date).filter(function (n) { return !inTeam[n.toLowerCase()]; });
+  }
+  // Tap one player, then another, to swap them (either may be someone not yet in a team).
+  function tapPlayer(t, name) {
+    if (t.fixtures.some(hasResult)) { toast("Results are in, so the teams are fixed."); return; }
+    startDraft(t);
+    if (!S.tsel) { S.tsel = name; renderTournament(); return; }
+    if (S.tsel.toLowerCase() === name.toLowerCase()) { S.tsel = null; renderTournament(); return; }
+    var a = S.tsel, b = name;
+    S.tsel = null;
+    function where(n) {
+      var k = n.toLowerCase(), hit = null;
+      S.tdraft.teams.forEach(function (x, i) { x.players.forEach(function (p, j) { if (p.toLowerCase() === k) hit = { i: i, j: j }; }); });
+      return hit;
+    }
+    var pa = where(a), pb = where(b);
+    if (!pa && !pb) { renderTournament(); return; }
+    if (pa) S.tdraft.teams[pa.i].players[pa.j] = b;
+    if (pb) S.tdraft.teams[pb.i].players[pb.j] = a;
+    renderTournament();
+  }
+  function saveTeamsDraft(t) {
+    var d = S.tdraft; if (!d) return;
+    var changed = !t.teams.length || d.teams.length !== t.teams.length || d.teams.some(function (x, i) {
+      return x.players.map(function (n) { return n.toLowerCase(); }).sort().join("|") !== t.teams[i].players.map(function (n) { return n.toLowerCase(); }).sort().join("|");
+    });
+    if (changed && t.fixtures.length && !S.tconfirm) { S.tconfirm = "teams"; renderTournament(); return; }
+    S.tconfirm = null; S.tdraft = null; S.tsel = null;
+    write("saveTeams", { date: t.date, teams: d.teams }, changed && t.fixtures.length ? "Teams saved; fixtures cleared" : "Teams saved");
+  }
+
+  // ---------- render ----------
+  function tDates() {
+    return Object.keys(S.tours).sort();
+  }
+  function pickTourDate() {
+    var ds = tDates(), today = S.today || ymd(new Date());
+    if (S.tdate && S.tours[S.tdate]) return S.tdate;
+    return ds.filter(function (d) { return d >= today; })[0] || ds[ds.length - 1] || null;
+  }
+  function seg(act, name, value, opts) {
+    return '<span class="seg">' + opts.map(function (o) {
+      return '<button type="button" data-act="' + act + '" data-name="' + esc(name) + '" data-v="' + o.v + '" aria-pressed="' + (o.v === value) + '" aria-label="' + esc(o.label) + '">' + esc(o.t) + '</button>';
+    }).join("") + '</span>';
+  }
+  function ratingRow(n) {
+    var r = tRating(n);
+    return '<div class="trow"><span class="tname">' + esc(n) + '</span>' +
+      seg("t-gender", n, r.gender, [{ v: "F", t: "F", label: n + ": woman" }, { v: "M", t: "M", label: n + ": man" }]) +
+      seg("t-ability", n, String(r.ability || ""), [1, 2, 3, 4, 5].map(function (a) { return { v: String(a), t: String(a), label: n + ": ability " + a }; })) + '</div>';
+  }
+  function renderPlayersCard(t) {
+    var field = tField(t.date);
+    var todo = field.filter(function (n) { return !rated(n); });
+    var byAbility = function (x, y) { return tRating(y).ability - tRating(x).ability || x.localeCompare(y); };
+    var women = field.filter(function (n) { return rated(n) && tRating(n).gender === "F"; }).sort(byAbility);
+    var men = field.filter(function (n) { return rated(n) && tRating(n).gender === "M"; }).sort(byAbility);
+    var you = allNames(t.date).some(isYou);
+    var head = '<div class="marks-head"><div><h2>Players</h2><p class="sub">' + plural(field.length, "player") + ' signed up · ' +
+      women.length + ' F · ' + men.length + ' M' + (todo.length ? ' · <b class="warnline">' + todo.length + ' to rate</b>' : '') + '</p></div></div>';
+    var group = function (title, list) {
+      return list.length ? '<h3 class="tgroup">' + title + ' <span class="sub">' + list.length + '</span></h3><div class="tlist">' + list.map(ratingRow).join("") + '</div>' : '';
+    };
+    var lists = group("To rate", todo) + group("Women", women) + group("Men", men);
+    // Once everyone's rated and the teams are saved, the ratings fold away.
+    if (!todo.length && t.teams.length && field.length) lists = '<details class="att"><summary><span class="att-title">Ratings</span></summary><div class="att-body">' + lists + '</div></details>';
+    return '<div class="panel">' + head +
+      '<p class="hint">Who plays is the session’s sign-ups. Ability is your judgement: 1 newer to the game, 5 strongest. Ratings are kept for next time and never copied to the group.</p>' +
+      (you ? '<p class="warnline">“You” in the sign-ups needs picking on the Sessions tab first.</p>' : '') +
+      (field.length ? lists : '<p class="empty">No sign-ups for this session yet.</p>') +
+      '<form class="addname" id="t-addform"><input id="t-addname" maxlength="60" autocomplete="off" placeholder="Add a player or stand-in" aria-label="Add a player or stand-in"><button type="submit" class="btn">Add</button></form>' +
+      '</div>';
+  }
+  function renderTeamsCard(t) {
+    var draft = !!(S.tdraft && S.tdraft.date === t.date), teams = teamsFor(t), locked = t.fixtures.some(hasResult);
+    var block = teamBlock(t.date), html = '<div class="panel"><div class="marks-head"><div><h2>Teams</h2>';
+    if (teams.length) {
+      var totals = teams.map(function (x) { return strength(x.players); });
+      var mixed = teams.filter(function (x) { return isMixed(x.players); }).length;
+      var avg = totals.reduce(function (s, x) { return s + x; }, 0) / totals.length;
+      html += '<p class="sub">' + plural(teams.length, "team") + ' · ' + (mixed === teams.length ? 'all mixed' : mixed + ' mixed') +
+        ' · strength ' + Math.min.apply(null, totals) + (Math.max.apply(null, totals) !== Math.min.apply(null, totals) ? '–' + Math.max.apply(null, totals) : '') +
+        ' (average ' + avg.toFixed(1) + ')' + (draft ? ' · <b>not saved</b>' : '') + '</p>';
+    }
+    html += '</div><div class="actions">';
+    if (draft) html += '<button type="button" class="btn" data-act="t-reshuffle"' + (block ? ' disabled' : '') + '>Reshuffle</button>' +
+      '<button type="button" class="btn" data-act="t-discard">Discard</button><button type="button" class="btn primary" data-act="t-saveteams">Save teams</button>';
+    else if (teams.length) html += '<button type="button" class="btn" data-act="t-copyteams">Copy teams</button>' + (locked ? '' : '<button type="button" class="btn" data-act="t-edit-teams">Change</button>');
+    html += '</div></div>';
+    if (!teams.length) {
+      html += '<p class="hint">Pairs everyone into teams of two: mixed where the numbers allow, strongest with weakest, so team strengths come out even.</p>' +
+        (block ? '<p class="warnline">' + esc(block) + '</p>' : '') +
+        '<div><button type="button" class="btn primary" data-act="t-make"' + (block ? ' disabled' : '') + '>Make teams</button></div></div>';
+      return html;
+    }
+    if (S.tconfirm === "teams") html += '<p class="warnline">Changing who’s in a team clears the fixtures. <button type="button" class="linklike" data-act="t-saveteams">Save and clear fixtures</button> · <button type="button" class="linklike" data-act="t-confirm-no">Keep editing</button></p>';
+    if (!locked) html += '<p class="hint">' + (S.tsel ? 'Now tap who to swap ' + esc(S.tsel) + ' with.' : 'Tap two players to swap them.') + '</p>';
+    var field = {}; tField(t.date).forEach(function (n) { field[n.toLowerCase()] = true; });
+    var chip = function (n) {
+      var r = tRating(n), gone = !field[n.toLowerCase()];
+      return '<button type="button" class="pchip' + (gone ? ' gone' : '') + '" data-act="t-tap" data-name="' + esc(n) + '" aria-pressed="' + (S.tsel === n) + '"' +
+        (gone ? ' title="No longer signed up"' : '') + '>' + esc(n) + '<small>' + esc((r.gender || "?") + (r.ability || "?")) + '</small></button>';
+    };
+    html += '<div class="teams">' + teams.map(function (x, i) {
+      return '<div class="team"><div class="team-head"><span class="tno">' + (i + 1) + '</span>' +
+        (draft ? '<input type="text" class="t-tname" data-i="' + i + '" maxlength="40" value="' + esc(x.name) + '" aria-label="Team ' + (i + 1) + ' name">' : '<span class="tnm">' + esc(x.name) + '</span>') +
+        '<span class="str" title="Team strength">' + strength(x.players) + (isMixed(x.players) ? '' : ' · <span class="tag plain">not mixed</span>') + '</span></div>' +
+        '<div class="pchips">' + x.players.map(chip).join("") + '</div></div>';
+    }).join("") + '</div>';
+    var sp = spares(t);
+    if (sp.length) html += '<div class="field"><span class="flabel">Not in a team</span><div class="pchips">' + sp.map(chip).join("") + '</div>' +
+      '<p class="hint">Tap one, then the player they replace.</p></div>';
+    var gone = []; teams.forEach(function (x) { x.players.forEach(function (n) { if (!field[n.toLowerCase()]) gone.push(n); }); });
+    if (gone.length) html += '<p class="warnline">No longer signed up: ' + esc(gone.join(", ")) + '.</p>';
+    return html + '</div>';
+  }
+  function matchRow(t, f) {
+    if (!f.b) return '<div class="bye">Bye · <b>' + esc(teamName(t, f.a)) + '</b> · ' + plural(t.bye, "point") + (roundDone(t, f.round) ? '' : ' when the round’s done') + '</div>';
+    var done = hasResult(f), egg = function (on) { return on ? ' <span class="egg" title="Golden egg">🥚</span>' : ''; };
+    var side = function (no, cls, won, on) {
+      return '<span class="side ' + cls + (won ? ' won' : '') + '">' + esc(teamName(t, no)) + egg(on) + '<small>' + esc(teamPlayers(t, no)) + '</small></span>';
+    };
+    return '<button type="button" class="match" data-act="t-result" data-id="' + esc(f.id) + '">' +
+      '<span class="ct' + (f.court ? '' : ' none') + '">' + (f.court ? 'Ct ' + f.court : 'Ct ?') + '</span>' +
+      side(f.a, "a", done && f.ga > f.gb, f.ea) +
+      (done ? '<span class="sc">' + f.ga + '–' + f.gb + '</span>' : '<span class="sc empty">Enter</span>') +
+      side(f.b, "b", done && f.gb > f.ga, f.eb) + '</button>';
+  }
+  function renderFixturesCard(t) {
+    var html = '<div class="panel"><div class="marks-head"><div><h2>Fixtures and results</h2>';
+    var need = Math.floor(t.teams.length / 2), courts = tCourts(t.date), ps = tPeriods(t.date);
+    if (t.teams.length) html += '<p class="sub">' + plural(need, "court") + ' a round · booked ' + courts.map(function (c) { return c.length; }).join(" / ") + '</p>';
+    html += '</div><div class="actions">' + (t.fixtures.length ? '<button type="button" class="btn" data-act="t-copyfix">Copy fixtures</button>' : '') + '</div></div>';
+    if (!t.teams.length || (S.tdraft && S.tdraft.date === t.date)) return html + '<p class="empty">' + (t.teams.length ? 'Save the teams first.' : 'Make the teams first.') + '</p></div>';
+    var short_ = courts.map(function (c, i) { return c.length < need ? i + 1 : 0; }).filter(Boolean);
+    if (short_.length) html += '<p class="warnline">' + (short_.length === 1 ? 'Round ' : 'Rounds ') + short_.join(", ") + ' need' + (short_.length === 1 ? 's' : '') + ' more courts booked (' + need + ' a round).</p>';
+    if (!t.fixtures.length) {
+      return html + '<p class="hint">' + (t.format === "Swiss" ? 'Draws round 1. Each later round pairs teams by the leaderboard once the round before is finished.'
+        : 'Draws all ' + tRounds() + ' rounds now: no rematches' + (t.teams.length % 2 ? ', and a different team has the bye each round' : '') + '.') +
+        ' Matches go on the courts booked for each period, lowest number first.</p><div><button type="button" class="btn primary" data-act="t-draw">Draw fixtures</button></div></div>';
+    }
+    var anyResult = t.fixtures.some(hasResult);
+    for (var r = 1; r <= tRounds(); r++) {
+      var fx = roundFixtures(t, r), games = fx.filter(function (f) { return f.b; });
+      var inN = games.filter(hasResult).length, noCourt = games.filter(function (f) { return !f.court; }).length;
+      html += '<div class="round"><div class="round-head"><h3>Round ' + r + '</h3><span class="time">' + hm(ps[r - 1].a) + '–' + hm(ps[r - 1].b) + '</span>' +
+        (fx.length ? '<span class="prog">' + inN + ' of ' + games.length + ' in</span>' : '') + '<span class="spacer"></span>';
+      if (fx.length && !inN && (t.format === "Swiss" ? !roundFixtures(t, r + 1).length : r === 1 && !anyResult)) {
+        html += '<button type="button" class="linklike" data-act="t-redraw" data-r="' + r + '">Redraw</button>';
+      }
+      html += '</div>';
+      if (!fx.length) {
+        html += roundDone(t, r - 1) ? '<div><button type="button" class="btn primary" data-act="t-drawround" data-r="' + r + '">Draw round ' + r + '</button></div>'
+          : '<p class="hint">Drawn from the leaderboard when round ' + (r - 1) + ' is finished.</p>';
+      } else {
+        html += fx.slice().sort(function (x, y) { return (x.b ? 0 : 1) - (y.b ? 0 : 1) || (x.court || 99) - (y.court || 99); }).map(function (f) { return matchRow(t, f); }).join("");
+        if (noCourt) html += '<p class="warnline">' + plural(noCourt, "match") + ' without a court: book one, then tap the match to set it.</p>';
+      }
+      html += '</div>';
+    }
+    return html + '</div>';
+  }
+  function renderBoardCard(t) {
+    if (!t.teams.length || !t.fixtures.length) return '';
+    var rows = standings(t), done = finished(t);
+    return '<div class="panel"><div class="marks-head"><div><h2>' + (done ? 'Final leaderboard' : 'Leaderboard') + '</h2></div>' +
+      '<div class="actions"><button type="button" class="btn" data-act="t-copyboard">Copy leaderboard</button></div></div>' +
+      '<table class="board-t"><thead><tr><th class="l">#</th><th class="l">Team</th><th>P</th><th>W-D-L</th><th>GD</th><th>Pts</th></tr></thead><tbody>' +
+      rows.map(function (r, i) {
+        var gd = r.gf - r.ga, prev = rows[i - 1];
+        var same = prev && prev.pts === r.pts && (prev.gf - prev.ga) === gd && prev.gf === r.gf;
+        var award = done && i === 0 ? ' 🏆' : done && i === rows.length - 1 && rows.length > 2 ? ' 🥄' : '';
+        return '<tr' + (i === 0 && r.pts ? ' class="lead"' : '') + '><td class="pos">' + (same ? '=' : i + 1) + '</td>' +
+          '<td class="l"><b>' + esc(teamName(t, r.team)) + award + (r.eggs ? ' <span class="egg" title="Golden egg played">🥚</span>' : '') + '</b><small>' + esc(teamPlayers(t, r.team)) + '</small></td>' +
+          '<td>' + r.p + '</td><td>' + r.w + '-' + r.d + '-' + r.l + '</td><td>' + (gd > 0 ? '+' : '') + gd + '</td><td class="pts">' + r.pts + '</td></tr>';
+      }).join("") + '</tbody></table>' +
+      (done ? '' : '<p class="hint">Ties go to game difference, then games won.</p>') + '</div>';
+  }
+  function renderTournament() {
+    var el = $("view-tournament"); if (!el) return;
+    if (!S.loaded) { el.innerHTML = '<div class="panel"><p class="empty">Loading…</p></div>'; return; }
+    S.tdate = pickTourDate();
+    var t = tour(), ds = tDates();
+    var picker = ds.length > 1 ? '<div class="picker" role="radiogroup" aria-label="Tournament">' + ds.map(function (d) {
+      return '<label><input type="radio" name="t-pick" value="' + d + '"' + (d === S.tdate ? ' checked' : '') + '><span>' + esc(short(parse(d))) + '</span></label>';
+    }).join("") + '</div>' : '';
+    if (!t) {
+      el.innerHTML = '<div class="panel"><h2>Tournaments</h2><p class="empty">Run a doubles tournament in a session’s time slot: balanced teams, fixtures on the booked courts, results and a leaderboard.</p>' +
+        '<div><button type="button" class="btn primary" data-act="t-new">Start a tournament</button></div></div>';
+      return;
+    }
+    var s = SESSIONS[parse(t.date).getDay()];
+    var html = '<div class="panel"><div class="marks-head"><div><h2>' + esc(t.name) + '</h2><p class="sub">' + esc(short(parse(t.date))) + ' · ' + hm(s.start) + '–' + hm(s.end) +
+      ' · ' + plural(tRounds(), "round") + ' · ' + (t.format === "Swiss" ? 'Swiss draw' : 'Fixed draw') + ' · win ' + t.win + ', draw ' + t.draw + ', loss ' + t.loss +
+      (t.eggs ? ' · ' + t.eggs + ' golden egg' + (t.eggs === 1 ? '' : 's') : '') + '</p></div>' +
+      '<div class="actions"><button type="button" class="btn" data-act="t-settings">Settings</button><button type="button" class="btn" data-act="t-new">New</button></div></div>' + picker +
+      '<details class="att"><summary><span class="att-title">Rules</span></summary><div class="att-body"><ul class="rules">' +
+      rulesText(t).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join("") + '</ul><div><button type="button" class="btn" data-act="t-copyrules">Copy rules</button></div></div></details></div>';
+    // Before the teams are saved, the order is the setup order; after, results and the leaderboard come first.
+    html += t.teams.length ? renderBoardCard(t) + renderFixturesCard(t) + renderTeamsCard(t) + renderPlayersCard(t)
+      : renderPlayersCard(t) + renderTeamsCard(t) + renderFixturesCard(t);
+    el.innerHTML = html;
+  }
+
+  // ---------- result sheet ----------
+  function openResult(id) {
+    var t = tour(), f = t && t.fixtures.filter(function (x) { return x.id === id; })[0];
+    if (!f) return;
+    S.result = { id: f.id, date: t.date, ga: f.ga == null ? "" : String(f.ga), gb: f.gb == null ? "" : String(f.gb), ea: f.ea, eb: f.eb, court: f.court };
+    renderSheet();
+  }
+  function resultPreview() {
+    var rs = S.result, t = tour(rs.date), el = $("r-preview"); if (!el || !t) return;
+    var f = t.fixtures.filter(function (x) { return x.id === rs.id; })[0];
+    if (rs.ga === "" || rs.gb === "") { el.textContent = ""; return; }
+    var g = { ga: Number(rs.ga), gb: Number(rs.gb), ea: rs.ea, eb: rs.eb };
+    var pa = matchPoints(t, g, "a"), pb = matchPoints(t, g, "b");
+    el.textContent = (g.ga === g.gb ? "Draw" : (g.ga > g.gb ? teamName(t, f.a) : teamName(t, f.b)) + " win") + ": " + teamName(t, f.a) + " " + plural(pa, "pt") + ", " + teamName(t, f.b) + " " + plural(pb, "pt");
+  }
+  function renderResultSheet() {
+    var w = $("sheetwrap"), rs = S.result, t = tour(rs.date), f = t && t.fixtures.filter(function (x) { return x.id === rs.id; })[0];
+    if (!f) { S.result = null; w.hidden = true; return; }
+    var ps = tPeriods(t.date)[f.round - 1];
+    var side = function (k, no, eggKey) {
+      var left = eggsLeft(t, no, f.id), on = rs[eggKey];
+      return '<div class="rteam"><div class="rteam-top"><div><b>' + esc(teamName(t, no)) + '</b><div class="hint">' + esc(teamPlayers(t, no)) + '</div></div>' +
+        '<div class="games"><button type="button" class="btn icon" data-act="t-step" data-k="' + k + '" data-d="-1" aria-label="One game fewer">−</button>' +
+        '<input type="number" id="r-' + k + '" min="0" max="99" inputmode="numeric" value="' + esc(rs[k]) + '" aria-label="Games for ' + esc(teamName(t, no)) + '">' +
+        '<button type="button" class="btn icon" data-act="t-step" data-k="' + k + '" data-d="1" aria-label="One game more">+</button></div></div>' +
+        (t.eggs ? '<label class="toggle"><input type="checkbox" id="r-' + eggKey + '"' + (on ? ' checked' : '') + (!on && !left ? ' disabled' : '') + '> Golden egg 🥚 <span class="hint">' +
+          (on ? 'played: points doubled' : left ? left + ' left' : 'none left') + '</span></label>' : '') + '</div>';
+    };
+    var opts = '<option value="0"' + (!rs.court ? ' selected' : '') + '>No court yet</option>';
+    for (var c = 1; c <= CFG.courts; c++) opts += '<option value="' + c + '"' + (rs.court === c ? ' selected' : '') + '>Court ' + c + '</option>';
+    w.innerHTML = '<div class="scrim" data-act="close"><form class="sheet" id="resultform" role="dialog" aria-modal="true" aria-labelledby="r-title">' +
+      '<div><h3 id="r-title">Round ' + f.round + '</h3><div class="when">' + hm(ps.a) + '–' + hm(ps.b) + '</div></div>' +
+      '<div class="field"><label class="flabel" for="r-court">Court</label><select id="r-court">' + opts + '</select></div>' +
+      side("ga", f.a, "ea") + side("gb", f.b, "eb") +
+      '<p id="r-preview" class="preview" aria-live="polite"></p>' +
+      '<div class="actions">' + (hasResult(f) ? '<button type="button" class="btn danger" data-act="t-clear-result">Clear result</button>' : '') +
+      '<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary">Save</button></div></form></div>';
+    w.hidden = false;
+    resultPreview();
+  }
+  function saveResultSheet(clear) {
+    var rs = S.result; if (!rs) return;
+    if (!clear && (rs.ga === "") !== (rs.gb === "")) { toast("Enter the games for both teams."); return; }
+    S.result = null; renderSheet();
+    write("saveResult", { id: rs.id, ga: clear ? "" : rs.ga, gb: clear ? "" : rs.gb, ea: clear ? false : rs.ea, eb: clear ? false : rs.eb, court: rs.court },
+      clear ? "Result cleared" : rs.ga === "" ? "Saved" : "Result saved");
+  }
+
+  // ---------- settings sheet (new or existing) ----------
+  function upcomingSessionDates() {
+    var out = [], d = todayDate();
+    for (var i = 0; i < 70; i++) { var x = addDays(d, i); if (SESSIONS[x.getDay()] && !S.tours[ymd(x)]) out.push(ymd(x)); }
+    return out;
+  }
+  function openTSettings(isNew) {
+    var t = isNew ? null : tour(), ds = upcomingSessionDates();
+    if (isNew && !ds.length) { toast("No sessions in the next 10 weeks without a tournament."); return; }
+    S.tset = t ? { isNew: false, date: t.date, name: t.name, format: t.format, win: t.win, draw: t.draw, loss: t.loss, bye: t.bye, eggs: t.eggs }
+      : { isNew: true, date: ds.filter(function (d) { return parse(d).getDay() === 0; })[0] || ds[0], name: "Charity Doubles", format: "Fixed", win: 3, draw: 2, loss: 1, bye: 2, eggs: 1 };
+    renderSheet();
+  }
+  function readTSettings() {
+    var st = S.tset; if (!st || !$("ts-name")) return;
+    st.name = $("ts-name").value;
+    ["win", "draw", "loss", "bye", "eggs"].forEach(function (k) { st[k] = $("ts-" + k).value; });
+    if ($("ts-date")) st.date = $("ts-date").value;
+  }
+  function renderTSettingsSheet() {
+    var w = $("sheetwrap"), st = S.tset, t = !st.isNew && tour(st.date);
+    var num = function (k, label) { return '<div class="field"><label class="flabel" for="ts-' + k + '">' + label + '</label><input type="number" id="ts-' + k + '" min="0" max="20" inputmode="numeric" value="' + esc(st[k]) + '"></div>'; };
+    w.innerHTML = '<div class="scrim" data-act="close"><form class="sheet" id="tsetform" role="dialog" aria-modal="true" aria-labelledby="ts-title">' +
+      '<div><h3 id="ts-title">' + (st.isNew ? 'Start a tournament' : 'Tournament settings') + '</h3>' + (st.isNew ? '' : '<div class="when">' + esc(short(parse(st.date))) + '</div>') + '</div>' +
+      (st.isNew ? '<div class="field"><label class="flabel" for="ts-date">Session</label><select id="ts-date">' + upcomingSessionDates().map(function (d) {
+        var s = SESSIONS[parse(d).getDay()]; return '<option value="' + d + '"' + (d === st.date ? ' selected' : '') + '>' + esc(short(parse(d))) + ' ' + hm(s.start) + '–' + hm(s.end) + '</option>';
+      }).join("") + '</select></div>' : '') +
+      '<div class="field"><label class="flabel" for="ts-name">Name</label><input type="text" id="ts-name" maxlength="60" value="' + esc(st.name) + '"></div>' +
+      '<div class="field"><span class="flabel">Draw</span><div class="picker" role="radiogroup" aria-label="Draw">' +
+      ['Fixed', 'Swiss'].map(function (x) { return '<label><input type="radio" name="ts-format" value="' + x + '"' + (st.format === x ? ' checked' : '') + '><span>' + x + '</span></label>'; }).join("") + '</div>' +
+      '<p class="hint">' + (st.format === "Swiss" ? 'Swiss: after each round, leaders play leaders. More exciting finishes, but each round is drawn on the day.' : 'Fixed: all rounds drawn at the start, so the fixtures can be posted beforehand.') + '</p></div>' +
+      '<div class="field"><span class="flabel">Points</span><div class="pts-grid">' + num("win", "Win") + num("draw", "Draw") + num("loss", "Loss") + num("bye", "Bye") + '</div></div>' +
+      num("eggs", "Golden eggs per team") + '<p class="hint">A golden egg, played before a match, doubles that team’s points for it. 0 turns them off.</p>' +
+      '<div class="actions">' + (st.isNew ? '' : st.confirmDelete ? '<span class="confirm">Delete the tournament, its teams and results?</span><button type="button" class="btn danger" data-act="t-delete-yes">Delete</button><button type="button" class="btn" data-act="t-delete-no">Keep</button>'
+        : '<button type="button" class="btn danger" data-act="t-delete">Delete</button>') +
+      '<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary">' + (st.isNew ? 'Start' : 'Save') + '</button></div></form></div>';
+    w.hidden = false;
+  }
+  function saveTSettings() {
+    readTSettings();
+    var st = S.tset; if (!st) return;
+    S.tset = null; renderSheet();
+    S.tdate = st.date;
+    write("saveTournament", { date: st.date, name: st.name, format: st.format, win: st.win, draw: st.draw, loss: st.loss, bye: st.bye, eggs: st.eggs },
+      st.isNew ? st.name + " set up for " + short(parse(st.date)) : "Settings saved");
+  }
+  function renderCopySheet() {
+    var w = $("sheetwrap"), cs = S.copySheet;
+    w.innerHTML = '<div class="scrim" data-act="close"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cp-title"><div><h3 id="cp-title">' + esc(cs.what) + '</h3>' +
+      '<p class="hint">Select the text and copy it.</p></div><textarea class="sign-copy" id="cp-text" readonly>' + esc(cs.text) + '</textarea>' +
+      '<div class="actions"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div></div>';
+    w.hidden = false;
+    var ta = $("cp-text"); ta.focus(); ta.select();
+  }
+
+  // ---------- events ----------
+  function tClick(a, act) {
+    var t = tour();
+    if (a === "t-new") { openTSettings(true); return; }
+    if (a === "t-settings") { openTSettings(false); return; }
+    if (a === "t-delete" || a === "t-delete-no") { readTSettings(); S.tset.confirmDelete = a === "t-delete"; renderSheet(); return; }
+    if (a === "t-delete-yes") { var dd = S.tset.date; S.tset = null; renderSheet(); S.tdate = null; S.tdraft = null; write("deleteTournament", dd, "Tournament deleted"); return; }
+    if (a === "t-gender") { rate(act.dataset.name, { gender: act.dataset.v }); return; }
+    if (a === "t-ability") { rate(act.dataset.name, { ability: Number(act.dataset.v) }); return; }
+    if (a === "t-step") {
+      var k = act.dataset.k, cur = $("r-" + k).value === "" ? 0 : Number($("r-" + k).value);
+      var other = k === "ga" ? "gb" : "ga";
+      S.result[k] = String(Math.max(0, cur + Number(act.dataset.d)));
+      if (S.result[other] === "") S.result[other] = "0";
+      $("r-ga").value = S.result.ga; $("r-gb").value = S.result.gb; resultPreview(); return;
+    }
+    if (a === "t-clear-result") { saveResultSheet(true); return; }
+    if (!t) return;
+    if (a === "t-copyrules") { tCopy("🎾 " + tTitle(t) + "\n" + rulesText(t).map(function (l) { return "• " + l; }).join("\n"), "Rules"); return; }
+    if (a === "t-copyteams") { tCopy(teamsText(t), "Teams"); return; }
+    if (a === "t-copyfix") { tCopy(fixturesText(t), "Fixtures"); return; }
+    if (a === "t-copyboard") { tCopy(boardText(t), "Leaderboard"); return; }
+    if (a === "t-make" || a === "t-reshuffle") {
+      var block = teamBlock(t.date); if (block) { toast(block); return; }
+      if (rTimer) saveRatingsNow();
+      S.tdraft = { date: t.date, teams: makeTeams(tField(t.date)) }; S.tsel = null; S.tconfirm = null; renderTournament(); return;
+    }
+    if (a === "t-discard") { S.tdraft = null; S.tsel = null; S.tconfirm = null; renderTournament(); return; }
+    if (a === "t-edit-teams") { startDraft(t); renderTournament(); return; }
+    if (a === "t-confirm-no") { S.tconfirm = null; renderTournament(); return; }
+    if (a === "t-saveteams") { saveTeamsDraft(t); return; }
+    if (a === "t-tap") { tapPlayer(t, act.dataset.name); return; }
+    if (a === "t-draw") { drawRounds(t, t.format === "Swiss" ? [1] : Array.apply(null, Array(tRounds())).map(function (_, i) { return i + 1; })); return; }
+    if (a === "t-drawround") { drawRounds(t, [Number(act.dataset.r)]); return; }
+    if (a === "t-redraw") {
+      var r = Number(act.dataset.r);
+      drawRounds(t, t.format === "Swiss" && r > 1 ? [r] : Array.apply(null, Array(t.format === "Swiss" ? 1 : tRounds())).map(function (_, i) { return i + 1; }));
+      return;
+    }
+    if (a === "t-result") { openResult(act.dataset.id); return; }
+  }
+  function tChange(e) {
+    var tg = e.target;
+    if (tg.name === "t-pick") { S.tdate = tg.value; S.tdraft = null; S.tsel = null; renderTournament(); return true; }
+    if (S.tset) {
+      if (tg.name === "ts-format") { readTSettings(); S.tset.format = tg.value; renderSheet(); }
+      return true;
+    }
+    if (S.result) {
+      if (tg.id === "r-court") S.result.court = Number(tg.value) || 0;
+      if (tg.id === "r-ea" || tg.id === "r-eb") { S.result[tg.id.slice(2)] = tg.checked; resultPreview(); }
+      return true;
+    }
+    return false;
+  }
+  function tInput(e) {
+    var tg = e.target;
+    if (S.result && (tg.id === "r-ga" || tg.id === "r-gb")) { S.result[tg.id.slice(2)] = tg.value.trim(); resultPreview(); return true; }
+    if (tg.classList && tg.classList.contains("t-tname") && S.tdraft) { S.tdraft.teams[Number(tg.dataset.i)].name = tg.value; return true; }
+    return false;
+  }
+  function tSubmit(f) {
+    if (f.id === "resultform") { saveResultSheet(false); return true; }
+    if (f.id === "tsetform") { saveTSettings(); return true; }
+    if (f.id === "t-addform") { var t = tour(); if (t) addHandName(t.date, $("t-addname").value); return true; }
+    return false;
+  }
+
   function render() {
-    ["sessions", "players", "marks"].forEach(function (t) { $("view-" + t).hidden = S.tab !== t; });
+    ["sessions", "players", "marks", "tournament"].forEach(function (t) { $("view-" + t).hidden = S.tab !== t; });
     document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)); });
     renderAttention();
     renderSessions();
     renderPlayers();
     renderMarks();
+    renderTournament();
   }
 
   // ---------- events ----------
@@ -1552,6 +2256,8 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var act = e.target.closest("[data-act]");
     if (!act || act.tagName === "INPUT") return;
     var a = act.dataset.act, date = act.dataset.date, pid = act.dataset.pid, id = act.dataset.id;
+    if (a === "t-goto") { S.tdate = date; S.tab = "tournament"; render(); window.scrollTo(0, 0); return; }
+    if (a.indexOf("t-") === 0) { tClick(a, act); return; }
     if (a === "close") { if (e.target === act || act.tagName === "BUTTON") closeSheets(); return; }
     if (a === "courts-toggle") { S.allCourts[date] = !S.allCourts[date]; renderSessions(); return; }
     // Sign-ups
@@ -1631,6 +2337,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     }
   });
   document.addEventListener("change", function (e) {
+    if (tChange(e)) return;
     var t = e.target;
     if (S.ban) {
       if (t.id === "ban-player") S.ban.playerId = t.value;
@@ -1656,6 +2363,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (el.classList && el.classList.contains("signups")) S.openSign[el.dataset.sign] = el.open;
   }, true);
   document.addEventListener("input", function (e) {
+    if (tInput(e)) return;
     var t = e.target;
     if (t.id === "pick-q" && S.pick) { S.pick.q = t.value; $("picklist").innerHTML = pickList(); return; }
     if (t.classList && t.classList.contains("sign-manual")) {
@@ -1746,6 +2454,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   document.addEventListener("submit", function (e) {
     e.preventDefault();
     var f = e.target;
+    if (tSubmit(f)) return;
     if (f.id === "bookform") saveBooking();
     else if (f.id === "markform") saveMark();
     else if (f.id === "banform") saveBan();
@@ -1754,7 +2463,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     else if (f.classList.contains("addname")) addHandName(f.dataset.date, $("addname-" + f.dataset.date).value);
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && (S.edit || S.mark || S.ban || S.pick || S.player)) closeSheets();
+    if (e.key === "Escape" && (S.edit || S.mark || S.ban || S.pick || S.player || S.result || S.tset || S.copySheet)) closeSheets();
   });
 
   $("prev").onclick = function () { S.weekStart = addDays(S.weekStart, -7); renderSessions(); };
@@ -1779,10 +2488,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   // Pick up other admins' changes every 30 seconds while the page is open (not while a form is open,
   // a sign-up save is waiting, or you're typing in a text box).
   function typing() { var a = document.activeElement; return !!(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT") && a.type !== "checkbox" && a.type !== "radio"); }
-  function idle() { return !S.busy && !S.edit && !S.mark && !S.ban && !S.pick && !S.player && !Object.keys(saveTimers).length && !typing(); }
+  function idle() { return !S.busy && !S.edit && !S.mark && !S.ban && !S.pick && !S.player && !S.result && !S.tset && !S.copySheet && !rTimer && !Object.keys(saveTimers).length && !typing(); }
   setInterval(function () { if (!document.hidden && idle()) load(); }, 30000);
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) flushSaves();
+    if (document.hidden) { flushSaves(); if (rTimer) saveRatingsNow(); }
     else if (idle()) load();
   });
 })();
