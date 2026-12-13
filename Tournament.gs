@@ -8,34 +8,46 @@
  *
  * Tabs (created the first time something is saved; never read into existence):
  *   Tournaments:         Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by |
- *                        Teams | Sitting out | Team of 3
+ *                        Teams | Sitting out | Team of 3 | Entry | Start | Finish | Rounds
  *                        Format is Fixed (all rounds drawn at the start) or Swiss (each round drawn from the
  *                        leaderboard once the one before is finished). Win/Draw/Loss/Bye are points.
- *                        Golden eggs is how many each team may play: an egg doubles that match's points.
+ *                        Golden eggs: 0 off, otherwise one per team, doubling its points for one round.
+ *                        Entry is Codes or Open, for the player page (player/Player.gs), which also reads
+ *                        Start, Finish and Rounds (copied from Settings) to know when each round starts.
  *                        Teams is how many teams to make (blank: as many as the players allow). Sitting out
  *                        is signed-up players not playing (reserves), one per line. Team of 3 is No to stop
  *                        an odd number of players making one team of three bookers, who take turns.
  *   Tournament ratings:  Name | Gender | Ability | Updated | Updated by
  *                        One row per player name, kept between tournaments. Gender M or F, ability 1–5.
- *   Tournament teams:    Date | Team | Team name | Player 1 | Player 2 | Updated | Updated by | Player 3
- *                        Player 3 is filled in only for a team of three.
+ *   Tournament teams:    Date | Team | Team name | Player 1 | Player 2 | Updated | Updated by | Player 3 |
+ *                        Code | Egg round | Egg request | Egg requested
+ *                        Player 3 is filled in only for a team of three. Code is the team's code for the player
+ *                        page. Egg round is the round its golden egg is on (blank: the last); Egg request a
+ *                        round asked for on the player page, waiting for an admin.
  *   Tournament fixtures: Date | Round | Court | Team A | Team B | Games A | Games B | Golden egg A |
- *                        Golden egg B | Updated | Updated by | ID
- *                        Teams by number. Team B blank is a bye. Court 0 or blank: no court yet.
+ *                        Golden egg B | Updated | Updated by | ID | Reported A | Reported B | Reported by |
+ *                        Reported at
+ *                        Teams by number. Team B blank is a bye. Court 0 or blank: no court yet. Games are the
+ *                        checked result; Reported are from the player page, waiting for an admin. (The Golden
+ *                        egg columns are from 1.8 and no longer used.)
+ *
+ * All but ratings live in the spreadsheet named in Settings as "Tournament sheet", if any.
  */
 
 const TOURNAMENTS = 'Tournaments';
 const TOURNAMENTS_HEADER = ['Date', 'Name', 'Format', 'Win', 'Draw', 'Loss', 'Bye', 'Golden eggs', 'Updated', 'Updated by',
-  'Teams', 'Sitting out', 'Team of 3'];
+  'Teams', 'Sitting out', 'Team of 3', 'Entry', 'Start', 'Finish', 'Rounds'];
 const RATINGS = 'Tournament ratings';
 const RATINGS_HEADER = ['Name', 'Gender', 'Ability', 'Updated', 'Updated by'];
 const TEAMS = 'Tournament teams';
-const TEAMS_HEADER = ['Date', 'Team', 'Team name', 'Player 1', 'Player 2', 'Updated', 'Updated by', 'Player 3'];
+const TEAMS_HEADER = ['Date', 'Team', 'Team name', 'Player 1', 'Player 2', 'Updated', 'Updated by', 'Player 3',
+  'Code', 'Egg round', 'Egg request', 'Egg requested'];
 const FIXTURES = 'Tournament fixtures';
 const FIXTURES_HEADER = ['Date', 'Round', 'Court', 'Team A', 'Team B', 'Games A', 'Games B', 'Golden egg A', 'Golden egg B',
-  'Updated', 'Updated by', 'ID'];
+  'Updated', 'Updated by', 'ID', 'Reported A', 'Reported B', 'Reported by', 'Reported at'];
 const T_DEFAULTS = { name: 'Charity Doubles', format: 'Fixed', win: 3, draw: 2, loss: 1, bye: 2, eggs: 1 };
 const MAX_ABILITY = 5;
+const CODE_CHARS = 'ACDEFHJKMNPRTUVWXY34679';   // no look-alikes (0/O, 1/I/L, 2/Z, 5/S, 8/B)
 
 // ---------- reading (for getData) ----------
 
@@ -44,22 +56,55 @@ function readTournamentData_(since) {
   const teams = readTeams_(), fixtures = readFixtures_();
   return {
     ratings: readRatings_(),
-    tournaments: readTournaments_().filter(t => t.date >= since).map(t => Object.assign(t, {
-      teams: teams.filter(x => x.date === t.date).map(x => ({ team: x.team, name: x.name, players: x.players })),
-      fixtures: fixtures.filter(x => x.date === t.date).map(x => ({ id: x.id, round: x.round, court: x.court, a: x.a, b: x.b,
-        ga: x.ga, gb: x.gb, ea: x.ea, eb: x.eb })),
-    })),
+    tournamentSheet: tSheetUrl_(),
+    playerUrl: tSetting_('player page'),
+    tournaments: readTournaments_().filter(t => t.date >= since).map(t => {
+      const ts = teams.filter(x => x.date === t.date);
+      const egg = {};   // team -> the round its golden egg is on (the last round unless moved)
+      ts.forEach(x => { egg[x.team] = x.egg || t.rounds; });
+      return Object.assign(t, {
+        teams: ts.map(x => ({ team: x.team, name: x.name, players: x.players, code: x.code, egg: egg[x.team], eggReq: x.eggReq, eggReqAt: x.eggReqAt })),
+        fixtures: fixtures.filter(x => x.date === t.date).map(x => ({ id: x.id, round: x.round, court: x.court, a: x.a, b: x.b,
+          ga: x.ga, gb: x.gb, ea: !!t.eggs && egg[x.a] === x.round, eb: !!t.eggs && !!x.b && egg[x.b] === x.round,
+          ra: x.ra, rb: x.rb, rby: x.rby, rat: x.rat })),
+      });
+    }),
   };
 }
 
+// The tournament tabs can live in their own spreadsheet (so the player page can be bound to it): put its
+// link or ID in the Settings tab's "Tournament sheet" row. Without it they're in this spreadsheet.
+// Ratings always stay here.
+let tss_cache_ = null;
+function tss_() {
+  if (tss_cache_) return tss_cache_;
+  const id = tSheetId_();
+  if (!id) return (tss_cache_ = SpreadsheetApp.getActiveSpreadsheet());
+  try { return (tss_cache_ = SpreadsheetApp.openById(id)); }
+  catch (e) { throw new Error('Can’t open the tournament sheet in Settings. Ask its owner to share it with you as an Editor. (' + e.message + ')'); }
+}
+/** A Settings tab value by the start of its label, or ''. */
+function tSetting_(label) {
+  const rows = settingsSheet_().getDataRange().getDisplayValues();
+  const row = rows.filter(r => String(r[0]).trim().toLowerCase().indexOf(label) === 0)[0];
+  return row ? String(row[1]).trim() : '';
+}
+function tSheetId_() {
+  const v = tSetting_('tournament sheet');
+  const m = v.match(/\/d\/([\w-]{20,})/) || v.match(/^([\w-]{20,})$/);
+  return m ? m[1] : '';
+}
+function tSheetUrl_() { return tSheetId_() ? 'https://docs.google.com/spreadsheets/d/' + tSheetId_() + '/edit' : ''; }
+function tBook_(name) { return name === RATINGS ? SpreadsheetApp.getActiveSpreadsheet() : tss_(); }
+
 /** A tab if it exists (and is the app's), or null: reading never adds tabs to the sheet. */
 function existing_(name, header) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-  return sh ? sheet_(name, header) : null;
+  const sh = tBook_(name).getSheetByName(name);
+  return sh ? sheet_(name, header, tBook_(name)) : null;
 }
 
 function tSheet_(name, header) {
-  const sh = sheet_(name, header);
+  const sh = sheet_(name, header, tBook_(name));
   if (name !== RATINGS && sh.getRange(1, 1).getNumberFormat() !== '@') sh.getRange('A:A').setNumberFormat('@'); // dates as text
   // Tabs made before a heading was added get it (e.g. Teams and Sitting out on Tournaments).
   header.forEach((h, i) => { if (!String(sh.getRange(1, i + 1).getDisplayValue()).trim()) sh.getRange(1, i + 1).setValue(h).setFontWeight('bold'); });
@@ -82,6 +127,7 @@ function readTournaments_() {
     win: num_(r[3], T_DEFAULTS.win), draw: num_(r[4], T_DEFAULTS.draw), loss: num_(r[5], T_DEFAULTS.loss),
     bye: num_(r[6], T_DEFAULTS.bye), eggs: num_(r[7], T_DEFAULTS.eggs),
     trio: !/^no/i.test(String(r[12] || '').trim()),
+    entry: /^open/i.test(String(r[13] || '').trim()) ? 'Open' : 'Codes', rounds: num_(r[16], 3),
     size: num_(r[10], 0), sitOut: String(r[11] || '').split(/\n/).map(cleanName_).filter(Boolean), row: i + 2,
   })).filter(t => t.date);
 }
@@ -102,6 +148,7 @@ function readTeams_() {
   return rows_(TEAMS, TEAMS_HEADER).map((r, i) => ({
     date: normDate_(r[0]), team: Number(r[1]), name: cleanName_(r[2]),
     players: [cleanName_(r[3]), cleanName_(r[4]), cleanName_(r[7])].filter(Boolean), row: i + 2,
+    code: String(r[8] || '').trim().toUpperCase(), egg: num_(r[9], 0), eggReq: num_(r[10], 0), eggReqAt: String(r[11] || ''),
   })).filter(t => t.date && t.team > 0);
 }
 
@@ -112,7 +159,8 @@ function readFixtures_() {
     if (!id && sh) { id = newId_(); sh.getRange(i + 2, 12).setValue(id); }
     const g = v => { const t = String(v).trim(); return t === '' ? null : Number(t); };
     return { date: normDate_(r[0]), round: Number(r[1]), court: Number(r[2]) || 0, a: Number(r[3]), b: Number(r[4]) || 0,
-      ga: g(r[5]), gb: g(r[6]), ea: isYes_(r[7]), eb: isYes_(r[8]), id: id, row: i + 2 };
+      ga: g(r[5]), gb: g(r[6]), ea: isYes_(r[7]), eb: isYes_(r[8]), id: id, row: i + 2,
+      ra: g(r[12]), rb: g(r[13]), rby: String(r[14] || '').trim(), rat: String(r[15] || '') };
   }).filter(f => f.date && f.round > 0 && f.a > 0);
 }
 
@@ -150,7 +198,10 @@ function saveTournament(t) {
     }
     const sitOut = t.sitOut != null ? [].concat(t.sitOut).map(cleanName_).filter(Boolean).slice(0, 200) : old ? old.sitOut : [];
     const trio = t.trio != null ? !!t.trio : old ? old.trio : true;
-    values.push(size || '', sitOut.join('\n'), trio ? 'Yes' : 'No');
+    const entry = t.entry != null ? (/^open/i.test(t.entry) ? 'Open' : 'Codes') : old ? old.entry : 'Codes';
+    const session = config.sessions.filter(x => x.dow === dow_(date))[0];
+    // The session's times and rounds are copied here for the player page, which can't read Settings.
+    values.push(size || '', sitOut.join('\n'), trio ? 'Yes' : 'No', entry, session.start, session.end, config.periods);
     if (values[3] < values[4] || values[4] < values[5]) throw new Error('A win must be worth at least a draw, and a draw at least a loss.');
     if (old && format !== old.format && readFixtures_().some(f => f.date === date)) {
       throw new Error('Clear the fixtures before changing the format.');
@@ -243,8 +294,13 @@ function saveTeams(p) {
     const sh = tSheet_(TEAMS, TEAMS_HEADER);
     deleteRows_(sh, readTeams_().filter(t => t.date === date));
     const me = userEmail_(), now = new Date();
+    // A team keeps its code and golden egg; a new team gets a new code.
+    const was = {}, used = {};
+    old.forEach(o => { was[o.team] = o; if (o.code) used[o.code] = true; });
+    const newCode = () => { let c; do { c = ''; for (let i = 0; i < 4; i++) c += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length)); } while (used[c]); used[c] = true; return c; };
     if (teams.length) sh.getRange(sh.getLastRow() + 1, 1, teams.length, TEAMS_HEADER.length)
-      .setValues(teams.map(t => [date, t.team, t.name, t.players[0], t.players[1], now, me, t.players[2] || '']));
+      .setValues(teams.map(t => { const o = was[t.team] || {};
+        return [date, t.team, t.name, t.players[0], t.players[1], now, me, t.players[2] || '', o.code || newCode(), o.egg || '', o.eggReq || '', o.eggReqAt || '']; }));
   });
 }
 
@@ -276,7 +332,7 @@ function saveFixtures(p) {
       if (a === b) throw new Error('A team can’t play itself.');
       if (c && !(c >= 1 && c <= config.courts)) throw new Error('Court must be 1–' + config.courts + '.');
       if (c && b) { if (used['c' + r + ':' + c]) throw new Error('Court ' + c + ' is used twice in round ' + r + '.'); used['c' + r + ':' + c] = true; }
-      add.push([date, r, b ? c || '' : '', a, b || '', '', '', '', '', new Date(), userEmail_(), newId_()]);
+      add.push([date, r, b ? c || '' : '', a, b || '', '', '', '', '', new Date(), userEmail_(), newId_(), '', '', '', '']);
     });
     const sh = tSheet_(FIXTURES, FIXTURES_HEADER);
     deleteRows_(sh, old);
@@ -285,8 +341,8 @@ function saveFixtures(p) {
 }
 
 /**
- * Enter or clear a result. r = { id, ga, gb, ea, eb, court? }: games won by each team ('' for none yet),
- * whether each played a golden egg, and optionally a different court.
+ * Enter, check or clear a result. r = { id, ga, gb, court?, dismiss? }: games won by each team ('' for none
+ * yet) and optionally a different court. Golden eggs belong to the teams (see setEgg).
  */
 function saveResult(r) {
   return withLock_(() => {
@@ -305,13 +361,7 @@ function saveResult(r) {
     };
     const ga = games(r.ga, 'Games'), gb = games(r.gb, 'Games');
     if ((ga == null) !== (gb == null)) throw new Error('Enter the games for both teams, or neither.');
-    const ea = !!r.ea, eb = !!r.eb;
     const others = all.filter(x => x.date === f.date && x.id !== f.id);
-    const used = eggsUsed_(others);
-    const limit = t ? t.eggs : T_DEFAULTS.eggs;
-    [[ea, f.a], [eb, f.b]].forEach(x => {
-      if (x[0] && (used[x[1]] || 0) + 1 > limit) throw new Error(limit ? 'Team ' + x[1] + ' has no golden eggs left.' : 'Golden eggs are off for this tournament.');
-    });
     let court = f.court;
     if (r.court != null && String(r.court) !== '') {
       court = Number(r.court) || 0;
@@ -321,7 +371,28 @@ function saveResult(r) {
     }
     const sh = tSheet_(FIXTURES, FIXTURES_HEADER);
     sh.getRange(f.row, 3).setValue(court || '');
-    sh.getRange(f.row, 6, 1, 6).setValues([[ga == null ? '' : ga, gb == null ? '' : gb, ea ? 'Yes' : '', eb ? 'Yes' : '', new Date(), userEmail_()]]);
+    sh.getRange(f.row, 6, 1, 6).setValues([[ga == null ? '' : ga, gb == null ? '' : gb, '', '', new Date(), userEmail_()]]);
+    // An admin's result is the checked one: a score reported from the player page is cleared, unless dismiss
+    // is false and nothing was entered (just moving court).
+    if (ga != null || r.dismiss) sh.getRange(f.row, 13, 1, 4).setValues([['', '', '', '']]);
+  });
+}
+
+/**
+ * Set or check a team's golden egg. p = { date, team, round?, reject? }: round puts it on that round
+ * (clearing any request); reject turns down a request from the player page, leaving the egg where it was.
+ */
+function setEgg(p) {
+  return withLock_(() => {
+    const date = String(p.date || '');
+    const t = readTournaments_().filter(x => x.date === date)[0];
+    const team = readTeams_().filter(x => x.date === date && x.team === Number(p.team))[0];
+    if (!t || !team) throw new Error('That team was changed by someone else. Reload and try again.');
+    const sh = tSheet_(TEAMS, TEAMS_HEADER);
+    if (p.reject) { sh.getRange(team.row, 11, 1, 2).setValues([['', '']]); return; }
+    const r = Number(p.round);
+    if (!(r >= 1 && r <= t.rounds)) throw new Error('Pick a round from 1 to ' + t.rounds + '.');
+    sh.getRange(team.row, 10, 1, 3).setValues([[r === t.rounds ? '' : r, '', '']]);
   });
 }
 

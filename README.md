@@ -110,6 +110,30 @@ Runs a doubles tournament in a session's time slot, for example a charity mornin
 
 **Settings** also renames or deletes the tournament (its teams and fixtures; ratings are kept). The format can't change once fixtures are drawn.
 
+### Player page (players enter their own scores)
+
+An optional second web app that players open on their phones: no sign-in, no access to any sheet. It shows the leaderboard and every round, highlights the player's own team and next match, and lets them **report a score** and **move their golden egg**. Both wait for an admin to check them; only checked scores and eggs count. It runs as you (the person who deploys it), so it works for everyone, and it can do nothing but those three things: the admin app's data, ratings and other tabs are out of its reach.
+
+**Golden eggs** (one per team, when **Golden eggs** is ticked in Settings): every team's egg starts on the last round. A team can move it to another round until **7 minutes after that round starts**, as long as the round it's on now hasn't reached that point either. A move shows to admins as "Asks for round 1" under the team, with **Accept** and **Turn down**. Admins can also put any team's egg on any round with the 🥚 selector under the team.
+
+**Scores:** a reported score shows on the match as **Check 6–3**, and the Fixtures card counts them. Tap the match: the boxes are filled in from the report; **Save** checks it (change it first if it's wrong), **Dismiss report** turns it down. A score an admin enters is checked already.
+
+**Entry** (tournament Settings → Player page):
+
+- **Team codes** (default): each team gets a 4-character code, shown under the team (no look-alike characters). **Copy codes** gives the list; send each team its own. A code is needed to report that team's scores or move its egg. Codes stay with a team when its players change.
+- **Open entry:** no codes; anyone with the link can report any score or move any egg. Admins still check everything.
+
+**Setup (about 10 minutes, once):**
+
+1. Create a new Google Sheet, e.g. "Breakfast Tennis tournaments". Share it with every admin as an **Editor**.
+2. In the admin sheet's **Settings** tab, put that sheet's link in the **Tournament sheet** row (add the row if your Settings tab is older: anywhere, e.g. under **Periods per session**). The admin app now keeps tournaments there (ratings stay in the admin sheet). Admins are asked to approve the app again once, because it now opens another spreadsheet.
+3. Open the admin app's Tournament tab once, and start the tournament there (or, if you'd started one before step 2, start it again: it's in the old place).
+4. In the **new** sheet: **Extensions → Apps Script**. Replace `Code.gs` with `player/Player.gs`; add an HTML file named `Player` with `player/Player.html`. In **Project Settings** tick "Show appsscript.json" and paste in `player/appsscript.json`.
+5. **Deploy → New deployment → Web app**: *Execute as: Me*, *Who has access: Anyone*. Authorise it, and copy the URL.
+6. Put that URL in the admin sheet's **Settings** tab, **Player page** row. The Tournament tab then has **Copy player link**, and the copied rules include it.
+
+The page refreshes itself every 30 seconds. Players' choice of team and code are remembered on their phone.
+
 ### Players
 
 The **Players** tab lists everyone who books courts or plays on a booking, with tags for bookers, bans and black marks. Tap a player to edit them. Each player has a fixed ID (P0001, P0002 …) in the sheet that bookings use, so renaming a player updates them everywhere.
@@ -200,6 +224,10 @@ To release:
    - The app tells anyone who opens it from an older Eggstension to update.
    - Eggstension's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
 3. Commit both to GitHub, so the repo matches what's deployed.
+
+### Upgrading to 1.9.0 (player page)
+
+Paste in the new `Code.gs`, `Tournament.gs`, `Index.html` and `appsscript.json`, and deploy a new version. The app now asks for access to spreadsheets in general (not just this one), so it can open the tournament sheet: everyone approves it once more. Without a **Tournament sheet** in Settings, everything stays in this spreadsheet as before. New columns are added to the tournament tabs the first time they're written: **Entry**, **Start**, **Finish**, **Rounds** (Tournaments), **Code**, **Egg round**, **Egg request**, **Egg requested** (teams) and **Reported A**, **Reported B**, **Reported by**, **Reported at** (fixtures). Golden eggs now belong to teams (one each, on a round) rather than being ticked on a result.
 
 ### Upgrading to 1.8.0 (tournaments)
 
