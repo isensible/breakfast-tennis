@@ -128,11 +128,11 @@ An optional second web app that players open on their phones: no sign-in, no acc
 1. Create a new Google Sheet, e.g. "Breakfast Tennis tournaments". Share it with every admin as an **Editor**.
 2. In the admin sheet's **Settings** tab, put that sheet's link in the **Tournament sheet** row (add the row if your Settings tab is older: anywhere, e.g. under **Periods per session**). The admin app now keeps tournaments there (ratings stay in the admin sheet). Admins are asked to approve the app again once, because it now opens another spreadsheet.
 3. Open the admin app's Tournament tab once, and start the tournament there (or, if you'd started one before step 2, start it again: it's in the old place).
-4. In the **new** sheet: **Extensions → Apps Script**. Replace `Code.gs` with `player/Player.gs`; add an HTML file named `Player` with `player/Player.html`. In **Project Settings** tick "Show appsscript.json" and paste in `player/appsscript.json`.
+4. In the **new** sheet: **Extensions → Apps Script**. Replace `Code.gs` with `player/Player.gs`; add an HTML file named `Index` with `player/Index.html`. In **Project Settings** tick "Show appsscript.json" and paste in `player/appsscript.json`.
 5. **Deploy → New deployment → Web app**: *Execute as: Me*, *Who has access: Anyone*. Authorise it, and copy the URL.
 6. Put that URL in the admin sheet's **Settings** tab, **Player page** row. The Tournament tab then has **Copy player link**, and the copied rules include it.
 
-The page refreshes itself every 30 seconds. Players' choice of team and code are remembered on their phone.
+The page is always up. It shows the next tournament (today's, or the soonest after today), or the most recent one once they're all over, so the final leaderboard stays up. The page refreshes itself every 30 seconds. Players' choice of team and code are remembered on their phone.
 
 ### Players
 
