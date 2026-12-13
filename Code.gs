@@ -22,6 +22,9 @@
  *               Players is a headcount an admin typed in (blank if none), used for working out courts when
  *               it's more than the names; it's separate from Poll votes and never stops a save.
  *
+ * Tournaments (Tournament.gs) add four more tabs when first used: Tournaments, Tournament ratings,
+ * Tournament teams and Tournament fixtures.
+ *
  * Bookings and black marks refer to players by ID; the name columns are only there to make
  * the sheet readable, and are refreshed whenever a player is renamed.
  *
@@ -48,7 +51,7 @@
 // Versions. Bump APP_VERSION with every new deployment: open pages compare it with the version they
 // loaded and offer a reload. EXTENSION_VERSION is the latest Eggstension (its manifest.json "version"):
 // the app tells anyone opening it from an older Eggstension to update.
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.9.0';
 const EXTENSION_VERSION = '1.5.0';
 
 const LOOKBACK_DAYS = 56;     // how far back the page loads bookings
@@ -89,6 +92,8 @@ const DEFAULT_SETTINGS = [
   ['Ban length (days)', '30', ''],
   ['Players per court', '4', ''],
   ['Periods per session', '3', ''],
+  ['Tournament sheet', '', ''],
+  ['Player page', '', ''],
   ['', '', ''],
   ['Day', 'Start', 'Finish'],
   ['Wednesday', '06:30', '08:00'],
@@ -148,6 +153,7 @@ function getData() {
     marks: marks.filter(m => m.status !== MARK_CLEARED || m.date >= clearedSince),
     standing: standing_(marks, players, config, today),
     signups: readSignups_().filter(x => x.date >= since),
+    tournament: readTournamentData_(since),   // Tournament.gs
   };
 }
 
@@ -860,8 +866,8 @@ function settingsSheet_() {
     sh.getRange(1, 1, 30, 3).setNumberFormat('@'); // keep times and lists as plain text
     sh.getRange(1, 1, DEFAULT_SETTINGS.length, 3).setValues(DEFAULT_SETTINGS);
     sh.getRange('A1:B1').setFontWeight('bold');
-    sh.getRange('A14:C14').setFontWeight('bold');
-    sh.getRange('E14').setValue('One row per session day. Times are 24-hour hh:mm. The list ends at the first blank row.')
+    sh.getRange('A16:C16').setFontWeight('bold');
+    sh.getRange('E16').setValue('One row per session day. Times are 24-hour hh:mm. The list ends at the first blank row.')
       .setFontStyle('italic').setFontColor('#666666');
     sh.autoResizeColumns(1, 3);
   }
@@ -962,6 +968,7 @@ function readConfig_() {
     const dayText = values[i][0].trim();
     if (!dayText) break; // a blank row ends the session list
     const at = 'Settings tab, row ' + (i + 1);
+    if (/^(tournament sheet|player page)/i.test(dayText)) continue;   // tournament rows may sit anywhere
     const dow = dayIndex_(dayText);
     if (dow < 0) throw new Error(at + ': "' + dayText + '" is not a day of the week.');
     if (sessions.some(s => s.dow === dow)) throw new Error(at + ': ' + DAY_NAMES[dow] + ' is listed twice.');
@@ -1009,8 +1016,8 @@ function validateDateCourt_(config, date, court) {
   return session;
 }
 
-function sheet_(name, header) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+function sheet_(name, header, book) {
+  const ss = book || SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(name);
   if (sh) {
     // A tab with this name already exists. Use it only if it's the app's (its first two headings match,

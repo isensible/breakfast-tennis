@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root {
+  --bg: #f2f5f1; --surface: #fff; --ink: #15221b; --muted: #5a6a61; --line: #d4ddd5;
+  --court: #1d6a4c; --court-ink: #fff; --court-soft: #e0eee6; --ball: #c6d936; --ball-ink: #1d2408;
+  --warn: #9a4b12; --warn-soft: #fbeee2; --scrim: rgba(12, 20, 16, .45);
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif; --body: "Barlow", system-ui, sans-serif; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0e1612; --surface: #15201a; --ink: #e4ede7; --muted: #92a399; --line: #2c3c33; --court: #5cbd90; --court-ink: #0b1510;
+    --court-soft: #1b3228; --warn: #f0a868; --warn-soft: #33241a; --scrim: rgba(0, 0, 0, .6); color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--body); padding: 16px 14px 48px; }
+.wrap { max-width: 640px; margin: 0 auto; display: grid; gap: 14px; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+h1 { font: 700 1.9rem/1 var(--display); margin: 0; }
+h1 span { color: var(--court); }
+h2 { font: 700 1.35rem/1.1 var(--display); margin: 0; }
+h3 { font: 700 1.1rem/1.1 var(--display); margin: 0; }
+.sub { color: var(--muted); margin: 4px 0 0; font-size: .92rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+.mine { border-color: var(--court); box-shadow: inset 0 0 0 1px var(--court); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+select, input { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
+select { flex: 1 1 200px; }
+.code { width: 7em; text-transform: uppercase; letter-spacing: .1em; font-weight: 600; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; min-height: 40px; }
+.btn.primary { background: var(--court); border-color: var(--court); color: var(--court-ink); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.on { background: var(--ball); border-color: var(--ball); color: var(--ball-ink); }
+.hint { color: var(--muted); font-size: .88rem; margin: 0; }
+.warn { color: var(--warn); font-weight: 600; font-size: .9rem; margin: 0; }
+.status { padding: 8px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: .9rem; }
+.big { font: 700 1.5rem/1.1 var(--display); }
+.match { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; border-top: 1px solid var(--line); padding: 8px 0; }
+.match .ct { font: 700 1rem var(--display); color: var(--muted); }
+.match .s { min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: .92rem; line-height: 1.25; }
+.match .s small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
+.match .s.b { text-align: right; }
+.match .s.won { color: var(--court); }
+.match .sc { font: 700 1.25rem var(--display); text-align: center; min-width: 3em; }
+.match .sc small { display: block; font: 500 .72rem var(--body); color: var(--warn); }
+.match.me { background: var(--court-soft); border-radius: 8px; padding: 8px; border-top-color: transparent; }
+.bye { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); padding: 6px 0; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th.l, td.l { text-align: left; }
+td.l b { display: block; } td.l small { color: var(--muted); font-size: .8rem; }
+td.pts { font: 700 1.15rem var(--display); }
+tr.me td { background: var(--court-soft); }
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; align-items: end; justify-items: center; z-index: 9; }
+.sheet { width: 100%; max-width: 480px; background: var(--surface); border-radius: 14px 14px 0 0; padding: 18px; display: grid; gap: 14px; }
+.games { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.games input { width: 4.5em; text-align: center; font: 700 1.4rem var(--display); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; background: var(--ink); color: var(--bg); padding: 9px 14px; border-radius: 8px; z-index: 10; max-width: calc(100% - 32px); }
+.foot { color: var(--muted); font-size: .8rem; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Breakfast <span>Tennis</span></h1><p class="sub" id="title">Loading…</p></header>
+  <div id="status" class="status" hidden></div>
+  <div id="app"></div>
+  <p class="foot" id="foot"></p>
+</div>
+<div id="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script>
+(function () {
+  var B = null, busy = false, report = null, skew = 0;
+  var me = { team: 0, code: "" };
+  try { me = JSON.parse(localStorage.getItem("bt-me") || "null") || me; } catch (e) {}
+  function remember() { try { localStorage.setItem("bt-me", JSON.stringify(me)); } catch (e) {} }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function hm(m) { return pad(Math.floor(m / 60)) + ":" + pad(m % 60); }
+  function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+  function now() { return Date.now() + skew; }
+  var tt; function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 4000); }
+  function call(fn, arg) { return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](arg); }); }
+  function err(e) { return (e && e.message ? e.message : String(e)).replace(/^Exception:\s*/, ""); }
+
+  function team(no) { return B.teams.filter(function (x) { return x.team === no; })[0]; }
+  function tname(no) { var x = team(no); return x ? x.name : "Team " + no; }
+  function names(no, round) {
+    var x = team(no); if (!x) return "";
+    var out = x.players.length === 3 ? x.players[(round - 1) % 3] : "", p = x.players.filter(function (n) { return n !== out; });
+    var s = p.length > 2 ? p.slice(0, -1).join(", ") + " & " + p[p.length - 1] : p.join(" & ");
+    return out ? s + " (" + out + " sits out)" : s;
+  }
+  function done(f) { return f.ga != null && f.gb != null; }
+  function roundDone(r) { var fx = B.fixtures.filter(function (f) { return f.round === r; }); return fx.length > 0 && fx.every(function (f) { return !f.b || done(f); }); }
+  function egg(no, round) { var x = team(no); return !!(B.tournament.eggs && x && x.egg === round); }
+  // Same scoring as the admin app, from checked scores only.
+  function standings() {
+    var t = B.tournament, rows = {};
+    B.teams.forEach(function (x) { rows[x.team] = { team: x.team, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }; });
+    B.fixtures.forEach(function (f) {
+      if (!f.b) { if (rows[f.a] && roundDone(f.round)) rows[f.a].pts += t.bye; return; }
+      if (!done(f)) return;
+      [[f.a, f.ga, f.gb], [f.b, f.gb, f.ga]].forEach(function (s) {
+        var r = rows[s[0]]; if (!r) return;
+        r.p++; r.gf += s[1]; r.ga += s[2];
+        var p = s[1] > s[2] ? t.win : s[1] === s[2] ? t.draw : t.loss;
+        r.pts += p * (egg(s[0], f.round) ? 2 : 1);
+        if (s[1] > s[2]) r.w++; else if (s[1] === s[2]) r.d++; else r.l++;
+      });
+    });
+    return Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (x, y) {
+      return y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || tname(x.team).localeCompare(tname(y.team));
+    });
+  }
+  function eggOpen(r) { return now() <= B.deadlines[r - 1]; }
+
+  function render() {
+    if (!B) return;
+    if (B.none) { $("title").textContent = "No tournament is on."; $("app").innerHTML = ""; return; }
+    var t = B.tournament, d = new Date(t.date + "T12:00:00");
+    $("title").textContent = t.name + " · " + d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " + t.start + "–" + t.finish;
+    if (me.team && !team(me.team)) me.team = 0;
+    var mine = me.team ? team(me.team) : null, html = "";
+
+    // Who are you
+    html += '<div class="card"><h2>Your team</h2><div class="row"><select id="pick" aria-label="Your team"><option value="0">Pick your team</option>' +
+      B.teams.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (x) {
+        return '<option value="' + x.team + '"' + (x.team === me.team ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.players.join(", ")) + "</option>";
+      }).join("") + "</select>" +
+      (t.entry === "Codes" ? '<input id="code" class="code" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Team code" value="' + esc(me.code) + '">' : "") + "</div>" +
+      (t.entry === "Codes" ? '<p class="hint">Your team code (from the organisers) lets you report your scores and move your golden egg.</p>' : "");
+    if (mine) {
+      var next = B.fixtures.filter(function (f) { return (f.a === mine.team || f.b === mine.team) && !done(f) && f.b; }).sort(function (a, b) { return a.round - b.round; })[0];
+      if (next) {
+        var opp = next.a === mine.team ? next.b : next.a;
+        html += '<div><p class="hint">Next: round ' + next.round + " · " + hm(B.periods[next.round - 1].a) + "</p>" +
+          '<p class="big">' + (next.court ? "Court " + next.court : "Court to be confirmed") + " v " + esc(tname(opp)) + "</p>" +
+          '<p class="hint">' + esc(names(opp, next.round)) + "</p></div>";
+      }
+      if (t.eggs) {
+        html += '<div><h3>Golden egg 🥚</h3><p class="hint">Doubles your points for one round. It’s on round ' + mine.egg + (mine.egg === t.rounds ? " (the last) unless you move it" : "") +
+          ". Move it until " + B.graceMin + " minutes after a round starts.</p>" +
+          (mine.eggReq ? '<p class="warn">Moving to round ' + mine.eggReq + ": waiting for the organisers to check.</p>" : "") +
+          '<div class="row">' + B.periods.map(function (p, i) {
+            var r = i + 1, cur = (mine.eggReq || mine.egg) === r, locked = !eggOpen(r) || !eggOpen(mine.eggReq || mine.egg);
+            return '<button type="button" class="btn' + (cur ? " on" : "") + '" data-egg="' + r + '"' + (cur || locked ? " disabled" : "") + ">Round " + r + " · " + hm(p.a) + "</button>";
+          }).join("") + "</div></div>";
+      }
+    }
+    html += "</div>";
+
+    // Leaderboard
+    var rows = standings();
+    html += '<div class="card"><h2>Leaderboard</h2><table><thead><tr><th class="l">#</th><th class="l">Team</th><th>P</th><th>GD</th><th>Pts</th></tr></thead><tbody>' +
+      rows.map(function (r, i) {
+        var gd = r.gf - r.ga;
+        return '<tr' + (r.team === me.team ? ' class="me"' : "") + '><td class="l">' + (i + 1) + '</td><td class="l"><b>' + esc(tname(r.team)) + "</b><small>" + esc(team(r.team).players.join(", ")) + "</small></td><td>" + r.p +
+          "</td><td>" + (gd > 0 ? "+" : "") + gd + '</td><td class="pts">' + r.pts + "</td></tr>";
+      }).join("") + '</tbody></table><p class="hint">Scores count once the organisers have checked them.</p></div>';
+
+    // Rounds
+    for (var r = 1; r <= t.rounds; r++) {
+      var fx = B.fixtures.filter(function (f) { return f.round === r; }).sort(function (a, b) { return (a.b ? 0 : 1) - (b.b ? 0 : 1) || (a.court || 99) - (b.court || 99); });
+      html += '<div class="card"><h2>Round ' + r + ' <span class="sub">' + hm(B.periods[r - 1].a) + "–" + hm(B.periods[r - 1].b) + "</span></h2>";
+      if (!fx.length) html += '<p class="hint">Drawn when the round before is finished.</p>';
+      fx.forEach(function (f) {
+        if (!f.b) { html += '<div class="bye">Bye · <b>' + esc(tname(f.a)) + "</b></div>"; return; }
+        var isMe = me.team && (f.a === me.team || f.b === me.team), side = function (no, cls, won) {
+          return '<span class="s ' + cls + (won ? " won" : "") + '">' + esc(tname(no)) + (egg(no, r) ? " 🥚" : "") + "<small>" + esc(names(no, r)) + "</small></span>";
+        };
+        var sc = done(f) ? f.ga + "–" + f.gb : f.ra != null ? f.ra + "–" + f.rb + "<small>being checked</small>" : "";
+        var canReport = !done(f) && (t.entry === "Open" || isMe);
+        html += '<div class="match' + (isMe ? " me" : "") + '"><span class="ct">' + (f.court ? "Ct " + f.court : "Ct ?") + "</span>" + side(f.a, "a", done(f) && f.ga > f.gb) +
+          '<span class="sc">' + (canReport ? '<button type="button" class="btn" data-report="' + esc(f.id) + '">' + (sc || "Score") + "</button>" : sc) + "</span>" +
+          side(f.b, "b", done(f) && f.gb > f.ga) + "</div>";
+      });
+      html += "</div>";
+    }
+    $("app").innerHTML = html;
+    $("foot").textContent = "Updated " + new Date(now()).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function renderSheet() {
+    var w = $("sheet"); if (!report) { w.hidden = true; w.innerHTML = ""; return; }
+    var f = B.fixtures.filter(function (x) { return x.id === report.id; })[0]; if (!f) { report = null; return renderSheet(); }
+    var row = function (no, k) { return '<div class="games"><div><b>' + esc(tname(no)) + '</b><p class="hint">' + esc(names(no, f.round)) + '</p></div><input type="number" id="r-' + k + '" min="0" max="30" inputmode="numeric" value="' + esc(report[k]) + '" aria-label="Games won by ' + esc(tname(no)) + '"></div>'; };
+    w.innerHTML = '<div class="scrim" data-close="1"><form class="sheet" id="rform"><h2>Round ' + f.round + " score</h2>" + row(f.a, "ga") + row(f.b, "gb") +
+      '<p class="hint">Games won by each team. The organisers check it before it counts.</p><div class="row"><button type="button" class="btn" data-close="1">Cancel</button><button type="submit" class="btn primary">Send</button></div></form></div>';
+    w.hidden = false;
+  }
+
+  function load() { return call("getBoard").then(function (b) { B = b; skew = b.now - Date.now(); $("status").hidden = true; render(); }).catch(function (e) { $("status").textContent = "Couldn’t load: " + err(e); $("status").hidden = false; }); }
+  function send(fn, arg, ok) {
+    busy = true;
+    return call(fn, arg).then(function (b) { busy = false; B = b; render(); toast(ok); }).catch(function (e) { busy = false; toast(err(e)); });
+  }
+
+  document.addEventListener("change", function (e) {
+    if (e.target.id === "pick") { me.team = Number(e.target.value) || 0; remember(); render(); }
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.id === "code") { me.code = e.target.value.trim().toUpperCase(); remember(); }
+    if (e.target.id === "r-ga" || e.target.id === "r-gb") report[e.target.id.slice(2)] = e.target.value;
+  });
+  document.addEventListener("click", function (e) {
+    var c = e.target.closest("[data-close]"); if (c && (e.target === c || c.tagName === "BUTTON")) { report = null; renderSheet(); return; }
+    var rp = e.target.closest("[data-report]");
+    if (rp) {
+      if (B.tournament.entry === "Codes" && !me.code) { toast("Enter your team code first."); return; }
+      var f = B.fixtures.filter(function (x) { return x.id === rp.dataset.report; })[0];
+      report = { id: f.id, ga: f.ra != null ? f.ra : "", gb: f.rb != null ? f.rb : "" }; renderSheet(); $("r-ga").focus(); return;
+    }
+    var eg = e.target.closest("[data-egg]");
+    if (eg && !eg.disabled) {
+      if (B.tournament.entry === "Codes" && !me.code) { toast("Enter your team code first."); return; }
+      send("moveEgg", { team: me.team, code: me.code, round: Number(eg.dataset.egg) }, "Egg move sent: the organisers will check it");
+    }
+  });
+  document.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (e.target.id !== "rform" || !report) return;
+    var r = report; report = null; renderSheet();
+    send("reportScore", { id: r.id, team: me.team, code: me.code, ga: r.ga, gb: r.gb }, "Score sent: the organisers will check it");
+  });
+  load();
+  setInterval(function () {
+    var a = document.activeElement;
+    if (!document.hidden && !busy && !report && !(a && (a.tagName === "INPUT" || a.tagName === "SELECT"))) load();
+  }, 30000);
+})();
+</script>
+</body>
+</html>
