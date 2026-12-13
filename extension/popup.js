@@ -113,7 +113,7 @@ $("send").onclick = function () {
   var app = $("app").value.trim() || DEFAULT_APP;
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(app)) { say("The app link should start https://script.google.com/ and end /exec.", true); $("settings").open = true; return; }
   var chosen = Array.prototype.filter.call(document.querySelectorAll("#options input:checked"), function () { return true; })
-    .map(function (box) { var o = captured.options[Number(box.dataset.i)]; return { label: o.label, names: names(o) }; });
+    .map(function (box) { var o = captured.options[Number(box.dataset.i)]; return { label: o.label, names: names(o), votes: o.expected }; });
   if (!chosen.length) { say("Tick at least one session.", true); return; }
   var poll = { v: VERSION, title: captured.title, options: chosen };
   api.tabs.create({ url: app + "#poll=" + encodeURIComponent(JSON.stringify(poll)) });

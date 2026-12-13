@@ -221,6 +221,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .addname input { flex: 1 1 auto; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .savestate { color: var(--muted); font-size: .85rem; margin-left: auto; }
 .savestate.bad { color: var(--warn); font-weight: 600; }
+.votesrow:empty { display: none; }
+.votesrow { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .88rem; color: var(--muted); }
+.votesrow label { font-weight: 600; }
+.votesrow input { width: 5.5em; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-variant-numeric: tabular-nums; }
 .sign-copy { width: 100%; min-height: 6em; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); line-height: 1.4; }
 
 /* Black marks */
@@ -486,7 +490,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     S.bookings = data.bookings;
     S.marks = data.marks || [];
     S.standing = data.standing || {};
-    S.signups = {}; (data.signups || []).forEach(function (x) { S.signups[x.date] = { poll: x.poll || [], names: x.names || [] }; });
+    S.signups = {}; (data.signups || []).forEach(function (x) { S.signups[x.date] = { poll: x.poll || [], names: x.names || [], votes: x.votes || 0, manual: x.manual || 0 }; });
     var first = !S.loaded;
     if (first) { S.loaded = true; S.weekStart = mondayOf(parse(data.today)); }
     S.extVersion = data.extensionVersion || "";
@@ -591,8 +595,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
         if (dow < 0 || !SESSIONS[dow]) { skipped.push(o.label); return; }
         var date = ymd(addDays(ws, dow === 0 ? 6 : dow - 1));
         var names = resolvedNames((o.names || []).join("\n"));
-        undo.push({ date: date, prev: savedText(date, "poll") });
+        undo.push({ date: date, prev: savedText(date, "poll"), votes: savedVotes(date) });
         setDraft(date, "poll", names.join("\n"));
+        setVotes(date, Number(o.votes != null ? o.votes : o.expected) || 0);   // Eggstension 1.5.0+ sends the count
         S.openSign[date] = true;
         filled.push(DAY[dow] + " " + names.length);
       });
@@ -602,7 +607,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       if (undo.some(function (u) { return hasYou(u.date); })) msg += " Tap “You ?” to pick yourself.";
       if (skipped.length) msg += " Not matched: " + skipped.join(", ") + ".";
       toast(msg, 8000, undo.length ? { label: "Undo", fn: function () {
-        undo.forEach(function (u) { setDraft(u.date, "poll", u.prev); });
+        undo.forEach(function (u) { setDraft(u.date, "poll", u.prev); setVotes(u.date, u.votes); });
         renderSessions();
         undo.forEach(function (u) { saveSignupsNow(u.date); });
       } } : null);
@@ -708,7 +713,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
         : S.allCourts[date] && outdoor > 0 ? '<button type="button" class="linklike courtlink" data-act="courts-toggle" data-date="' + date + '">Hide unbooked ' + range + '</button>' : '';
 
       var booked = periodCourts(date, s);   // courts booked for the whole of each period
-      if (courtsFit(allNames(date).length, booked).cls === "bad") shortSessions++;
+      if (courtsFit(playerCount(date), booked).cls === "bad") shortSessions++;
 
       var past = Date.now() > new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, Math.max(s.end, a1)).getTime();
       var chip = "";
@@ -730,28 +735,46 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   // Text copied from WhatsApp's "View votes" screen (e.g. from a screenshot on a phone) has more than
   // names in it: vote counts, when each vote was cast, the day headings, the phone number under a
   // "~name", and scraps of the phone's status bar. Keep just the names. A voter shown only as a
-  // phone number is kept, so they still count.
+  // phone number is kept, so they still count, but as "Unknown …4585" (see maskPhone).
   var PHONE_RE = /^\+?[\d\s()-]{7,}$/;
-  function dropPollNoise(lines) {
-    var out = [], afterTilde = false;
+  // Phone numbers are never shown or saved: a voter WhatsApp shows only by number (someone not in your
+  // contacts) becomes "Unknown …" + its last 4 digits. Tap it to say who it is; your
+  // pick is remembered as an alias, so the same number is recognised from then on.
+  function maskPhone(x) { return "Unknown …" + String(x).replace(/\D/g, "").slice(-4); }
+  function isUnknownNumber(n) { return /^unknown …\d{1,4}$/i.test(String(n || "").trim()); }
+  // info (optional) is filled in with votes (the "9 votes" count, if the text had one) and extra (lines
+  // left out after that many voters: Live Text often picks up scraps from outside the poll).
+  function dropPollNoise(lines, info) {
+    var out = [], afterTilde = false, cap = 0, kept = 0;
+    info = info || {}; info.votes = info.votes || 0; info.extra = info.extra || 0;
+    function keep(x) {
+      if (cap && kept >= cap) { info.extra++; return; }
+      kept++; out.push(x);
+    }
     lines.forEach(function (raw) {
       var l = raw.replace(/[\u200e\u200f\u202a-\u202e]/g, "").trim();
       if (!l) return;
+      // The option's vote count: at most that many voters follow it.
+      var vc = l.match(/^(\d+)\s*vo(?:t(?:es?)?)?\W*$/i);
+      if (vc && Number(vc[1]) > 0) { cap = info.votes = Number(vc[1]); kept = 0; return; }
+      // A cut-off day name on its own, e.g. "Monda" from the chat behind the poll.
+      if (/^[a-z]{3,9}$/i.test(l) && DAY_NAMES_FULL.some(function (d) { return d.indexOf(l.toLowerCase()) === 0; })) return;
       // Screenshots often cut off the end of a line ("12 vote:", "today 18:3"), so these allow for it.
       if (/^\d+\s*vo?t?e?s?\W*$/i.test(l) || /^(poll votes|view votes|poll details|see all|view all|votes?)\W*$/i.test(l)) return;
       // When a vote was cast: "yesterday 18:11", "today", "22/11/2026 11:38", "Wednesday at 07:02", "18:11".
       if (/^(?:today|yesterday)\b[\s\d:.]*(?:[ap]\.?m\.?)?$/i.test(l)) return;
       if (/^(?:(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s*(?:at\s*)?|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,?\s*(?:at\s*)?)?\d{1,2}[:.]\d{0,2}\s*(?:[ap]\.?m\.?)?$/i.test(l)) return;
       // A poll option heading: a day followed by times, e.g. "Sunday 7-8.30/9am".
-      if (/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*\d/i.test(l)) return;
-      if (PHONE_RE.test(l)) { if (!afterTilde) out.push(l); afterTilde = false; return; }
+      if (/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b.*\d/i.test(l)) { cap = 0; kept = 0; return; }
+      if (PHONE_RE.test(l)) { if (!afterTilde) keep(l); afterTilde = false; return; }
       if (!/[a-z]/i.test(l)) return;                     // status-bar scraps like "11:31%" or "0000"
       l = l.replace(/\s+\+?\d[\d\s()-]{6,}$/, "");      // "~ Andy Mac +44 7842 …" on one line
       afterTilde = /^~/.test(l);
-      out.push(l);
+      keep(l);
     });
     return out;
   }
+  var DAY_NAMES_FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
   // Pasted poll text split by its day headings: [{dow, text}]. Text before any heading is under dow -1.
   // Used when the whole View votes text, covering several days, is pasted into one session's box.
   function splitPoll(text) {
@@ -771,8 +794,8 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 
   // Same rules as the server's parseNames_: one name per line (or a comma list on one line),
   // list markers and WhatsApp chat prefixes stripped, blanks and repeats dropped.
-  function parseNames(text) {
-    var lines = dropPollNoise(String(text || "").split(/\r?\n/));
+  function parseNames(text, info) {
+    var lines = dropPollNoise(String(text || "").split(/\r?\n/), info);
     if (lines.filter(function (l) { return l.trim(); }).length === 1 && lines.join("").indexOf(",") !== -1) lines = lines.join("").split(",");
     var seen = {}, out = [];
     lines.forEach(function (l) {
@@ -783,6 +806,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       x = x.replace(/^\s*(?:\d{1,3}[.)]|[-•*~·–—>])\s*/, "");
       x = x.replace(/\s*\((?:you|me)\)\s*$/i, "").replace(/[\u200e\u200f\u202a-\u202e]/g, "");
       x = x.trim().replace(/\s+/g, " ");
+      if (PHONE_RE.test(x)) x = maskPhone(x);
       if (!x || x.length > 60) return;
       var k = x.toLowerCase();
       if (seen[k]) return;
@@ -888,9 +912,21 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     return d && d[kind] != null ? d[kind] : savedText(date, kind);
   }
   function setDraft(date, kind, text) { S.signDraft[date] = S.signDraft[date] || {}; S.signDraft[date][kind] = text; }
+  // The poll's vote count ("9 votes"), saved with the names: 0 when not known. A list with a count is
+  // saved only when it has that many names. Set by a paste or a capture, or typed in the Poll votes box.
+  function savedVotes(date) { return (S.signups[date] || {}).votes || 0; }
+  function voteCount(date) { var d = S.signDraft[date]; return d && d.votes != null ? d.votes : savedVotes(date); }
+  function setVotes(date, n) { S.signDraft[date] = S.signDraft[date] || {}; n = Math.floor(Number(n) || 0); S.signDraft[date].votes = n > 0 ? n : 0; }
+  // Players typed in by an admin (0 = none): a quick headcount for working out courts, with or without
+  // names. It's separate from Poll votes and never stops a save. Courts are worked out from it when it's
+  // more than the names signed up.
+  function savedManual(date) { return (S.signups[date] || {}).manual || 0; }
+  function manualCount(date) { var d = S.signDraft[date]; return d && d.manual != null ? d.manual : savedManual(date); }
+  function setManual(date, n) { S.signDraft[date] = S.signDraft[date] || {}; n = Math.floor(Number(n) || 0); S.signDraft[date].manual = n > 0 ? n : 0; }
+  function playerCount(date) { return Math.max(allNames(date).length, manualCount(date)); }
   function signDirty(date) {
     var s = S.signups[date] || { poll: [], names: [] };
-    return !sameList(resolvedNames(signText(date, "poll")), s.poll || []) || !sameList(resolvedNames(signText(date, "names")), s.names || []);
+    return voteCount(date) !== savedVotes(date) || manualCount(date) !== savedManual(date) || !sameList(resolvedNames(signText(date, "poll")), s.poll || []) || !sameList(resolvedNames(signText(date, "names")), s.names || []);
   }
   // Drop drafts that match what's saved, except a box you're typing in (so its text stays as typed).
   function tidyDrafts() {
@@ -900,7 +936,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       if (d.names != null && sameList(resolvedNames(d.names), s.names || [])) delete d.names;
       var typing = a && a.id === "signpoll-" + date;
       if (d.poll != null && !typing && !saveTimers[date] && sameList(resolvedNames(d.poll), s.poll || [])) delete d.poll;
-      if (d.poll == null && d.names == null) delete S.signDraft[date];
+      if (d.votes != null && !saveTimers[date] && d.votes === (s.votes || 0)) delete d.votes;
+      var typingManual = a && a.id === "signmanual-" + date;
+      if (d.manual != null && !typingManual && !saveTimers[date] && d.manual === (s.manual || 0)) delete d.manual;
+      if (d.poll == null && d.names == null && d.votes == null && d.manual == null) delete S.signDraft[date];
     });
   }
   // Everyone signed up: the poll names, then those added by hand, each once.
@@ -921,17 +960,27 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     clearTimeout(saveTimers[date]);
     saveTimers[date] = setTimeout(function () { saveSignupsNow(date); }, SAVE_DELAY);
   }
-  function flushSaves() { Object.keys(saveTimers).forEach(saveSignupsNow); }
+  function flushSaves() { Object.keys(saveTimers).forEach(function (d) { saveSignupsNow(d); }); }
+  // A poll list that doesn't have as many names as its vote count: {found, votes}, or null.
+  // Live Text can miss a line, so such a list isn't saved until the names or the count are put right.
+  function pollShort(date) {
+    var votes = voteCount(date);
+    if (!votes) return null;
+    var found = resolvedNames(signText(date, "poll")).length;
+    return found === votes ? null : { found: found, votes: votes };
+  }
   // Save a session's sign-ups now, if they've changed. Not while "You" is still to be picked:
-  // "You" is a different person for each admin, so it must never reach the sheet.
+  // "You" is a different person for each admin, so it must never reach the sheet. Not while a pasted
+  // list's names don't match its vote count.
   function saveSignupsNow(date) {
     clearTimeout(saveTimers[date]); delete saveTimers[date];
     if (!signDirty(date)) { showSaveState(date); return Promise.resolve(true); }
     if (hasYou(date)) { showSaveState(date); return Promise.resolve(false); }
+    if (pollShort(date)) { showSaveState(date); return Promise.resolve(false); }
     var poll = resolvedNames(signText(date, "poll")), manual = resolvedNames(signText(date, "names"));
     S.saveState[date] = "saving"; showSaveState(date);
     S.busy = true;
-    return call("saveSignups", { date: date, text: manual.join("\n"), pollText: poll.join("\n") }).then(function (data) {
+    return call("saveSignups", { date: date, text: manual.join("\n"), pollText: poll.join("\n"), votes: voteCount(date) || "", manual: manualCount(date) || "" }).then(function (data) {
       S.busy = false; S.saveState[date] = "saved"; apply(data); return true;
     }).catch(function (e) {
       S.busy = false; S.saveState[date] = "failed"; toast(errMsg(e)); showSaveState(date); return false;
@@ -940,6 +989,9 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   function saveStateHtml(date) {
     var id = ' id="signstate-' + date + '"';
     if (signDirty(date) && hasYou(date)) return '<span class="savestate bad"' + id + '>Not saved: tap “You ?” to pick yourself</span>';
+    var sh = signDirty(date) && pollShort(date);
+    if (sh) return '<span class="savestate bad"' + id + '>Not saved: ' + sh.found + ' names for ' + plural(sh.votes, 'vote') + '. ' +
+      (sh.found < sh.votes ? 'Paste more or add the missing name to the box.' : 'Remove the extra name from the box.') + '</span>';
     var st = S.saveState[date];
     if (st === "failed") return '<button type="button" class="linklike savestate bad" data-act="sign-retry" data-date="' + date + '"' + id + '>Not saved. Try again</button>';
     if (st === "saving") return '<span class="savestate"' + id + '>Saving…</span>';
@@ -968,6 +1020,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   function addHandName(date, raw) {
     var name = String(raw || "").trim().replace(/\s+/g, " ");
     if (!name) return;
+    if (PHONE_RE.test(name)) name = maskPhone(name);
     if (isYou(name)) { toast("Use the player’s name, not “You”."); return; }
     var k = resolveName(name).toLowerCase();
     if (allNames(date).some(function (n) { return n.toLowerCase() === k; })) { toast(name + " is already signed up."); return; }
@@ -999,15 +1052,20 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     return html;
   }
   function signSummary(date) {
-    var c = allNames(date).filter(needsPick).length;
-    return c ? c + " to check" : "";
+    var c = allNames(date).filter(needsPick).length, sh = pollShort(date);
+    return [sh ? sh.found + " of " + sh.votes + " voters" : "", c ? c + " to check" : ""].filter(Boolean).join(" · ");
   }
   // Session header: players signed up against courts booked in each period, and whether that's enough.
   function headCount(date, booked) {
-    var players = allNames(date).length, f = courtsFit(players, booked);
-    return (players ? '<span class="key"><b>' + players + '</b> ' + (players === 1 ? 'player' : 'players') + '</span>' : '<span class="key">No sign-ups</span>') +
+    var named = allNames(date).length, players = playerCount(date), f = courtsFit(players, booked);
+    return (players ? '<span class="key"><b>' + players + '</b> ' + (players === 1 ? 'player' : 'players') + (players > named ? ' (' + named + ' named)' : '') + '</span>' : '<span class="key">No sign-ups</span>') +
       '<span class="key" title="' + (f.same ? '' : 'Courts booked in each period') + '"><b>' + f.label + '</b> ' + (f.same && f.min === 1 ? 'court' : 'courts') + '</span>' +
       (f.verdict ? '<span class="key verdict ' + f.cls + '">' + esc(f.verdict) + '</span>' : '');
+  }
+  // Under the poll box: the poll's vote count, when known, with a link to stop checking against it.
+  function votesNote(date) {
+    var v = voteCount(date);
+    return v ? 'Poll: ' + plural(v, 'vote') + ', so ' + v + ' names to save · <button type="button" class="linklike" data-act="votes-clear" data-date="' + date + '">Don’t check</button>' : '';
   }
   function renderSignups(date, booked) {
     return '<details class="att signups" data-sign="' + date + '" data-booked="' + booked.join(",") + '"' + (S.openSign[date] ? ' open' : '') + '>' +
@@ -1021,8 +1079,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
         '<li>Touch and hold the text, tap <b>Select all</b>, then tap <b>Copy</b>. No need to tidy it: vote counts, times, phone numbers and other days are dropped for you.</li>' +
         '<li>Tap <b>Paste</b>. For a long list, take another screenshot, copy it the same way and tap <b>Paste more</b>. Names on both screenshots count once.</li>' +
         '</ol>' : '') +
-      '<textarea class="sign-area" id="signpoll-' + date + '" data-date="' + date + '" data-kind="poll" placeholder="Paste the poll’s names">' + esc(signText(date, "poll")) + '</textarea></div>' +
+      '<textarea class="sign-area" id="signpoll-' + date + '" data-date="' + date + '" data-kind="poll" placeholder="Paste the poll’s names">' + esc(signText(date, "poll")) + '</textarea>' +
+      '<p class="votesrow" id="votesnote-' + date + '">' + votesNote(date) + '</p></div>' +
       '<div id="signres-' + date + '">' + signResults(date) + '</div>' +
+      '<div class="votesrow"><label for="signmanual-' + date + '">Players</label><input type="number" class="sign-manual" id="signmanual-' + date + '" data-date="' + date + '" min="0" max="500" inputmode="numeric" value="' + (manualCount(date) || '') + '"><span>For courts, if more than the names</span></div>' +
       '<form class="addname" data-date="' + date + '"><input id="addname-' + date + '" maxlength="60" autocomplete="off" placeholder="Add someone not on the poll" aria-label="Add someone not on the poll"><button type="submit" class="btn">Add</button></form>' +
       '<div class="att-foot"><button type="button" class="btn" data-act="sign-copy" data-date="' + date + '">Copy list</button>' + saveStateHtml(date) + '</div>' +
       '</div></details>';
@@ -1034,6 +1094,10 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     $("signres-" + date).innerHTML = signResults(date);
     $("signsum-" + date).innerHTML = signSummary(date);
     $("headcount-" + date).innerHTML = headCount(date, booked);
+    var mb = $("signmanual-" + date);
+    if (mb && document.activeElement !== mb) mb.value = manualCount(date) || "";
+    var vn = $("votesnote-" + date);
+    if (vn) vn.innerHTML = votesNote(date);
     showSaveState(date);
   }
 
@@ -1050,14 +1114,17 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   }
   function renderPickSheet() {
     var w = $("sheetwrap"), pk = S.pick, you = isYou(pk.name), clash = you ? [] : aliasClash(pk.name);
+    var num = isUnknownNumber(pk.name), last4 = num ? pk.name.replace(/\D/g, "") : "";
     var hint = you ? "“You” is your own vote. Pick yourself once and it’s recognised from then on."
+      : num ? "Someone who isn’t in your phone contacts voted from a number ending " + last4 + ". Pick them, or add them by name. Your pick is remembered for next time."
       : (clash.length ? "Other admins use this name for " + clash.map(function (p) { return p.name; }).join(" and ") + ". " : "") +
         "Your pick is remembered for next time.";
     w.innerHTML = '<div class="scrim" data-act="close"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pick-title">' +
-      '<div><h3 id="pick-title">' + (you ? 'Which player are you?' : 'Who is ' + esc(pk.name) + '?') + '</h3><p class="hint">' + esc(hint) + '</p></div>' +
+      '<div><h3 id="pick-title">' + (you ? 'Which player are you?' : num ? 'Who is …' + esc(last4) + '?' : 'Who is ' + esc(pk.name) + '?') + '</h3><p class="hint">' + esc(hint) + '</p></div>' +
       '<input type="search" id="pick-q" class="search" placeholder="Find a player" autocomplete="off" aria-label="Find a player" value="' + esc(pk.q) + '">' +
       '<ul class="picklist" id="picklist">' + pickList() + '</ul>' +
-      '<div class="actions">' + (you ? '' : '<button type="button" class="btn" data-act="pick-add">Add as a new player</button>') +
+      (num ? '<form class="addname" id="picknew"><input id="pick-new" maxlength="40" autocomplete="off" placeholder="New player’s name" aria-label="New player’s name"><button type="submit" class="btn">Add</button></form>' : '') +
+      '<div class="actions">' + (you || num ? '' : '<button type="button" class="btn" data-act="pick-add">Add as a new player</button>') +
       '<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button></div></div></div>';
     w.hidden = false;
   }
@@ -1073,6 +1140,22 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var pk = S.pick; if (!pk) return;
     S.pick = null; renderSheet();
     write("addPlayer", { name: pk.name, booker: false }, pk.name + " added to Players").then(function () { saveSignupsNow(pk.date); });
+  }
+  // An unknown number: add the player under the name typed, then remember the number as your alias for them.
+  function pickAddNamed(raw) {
+    var pk = S.pick; if (!pk) return;
+    var name = String(raw || "").trim().replace(/\s+/g, " ");
+    if (!name) { toast("Enter their name."); return; }
+    if (PHONE_RE.test(name) || isUnknownNumber(name) || isYou(name)) { toast("Use their name."); return; }
+    var existing = playerByName(name);
+    if (existing) { pickPlayer(existing.id); return; }
+    S.pick = null; renderSheet();
+    write("addPlayer", { name: name, booker: false }).then(function () {
+      var p = playerByName(name); if (!p) return;
+      replaceInDraft(pk.date, pk.name, p.name);
+      renderSessions();
+      return write("saveAlias", { alias: pk.name, playerId: p.id }, p.name + " added, and recognised from now on");
+    }).then(function () { saveSignupsNow(pk.date); });
   }
 
   // ---------- render: players ----------
@@ -1477,13 +1560,14 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     if (a === "pick-add") { pickAdd(); return; }
     if (a === "hand-remove") { removeHandName(date, act.dataset.name); return; }
     if (a === "sign-retry") { saveSignupsNow(date); return; }
+    if (a === "votes-clear") { setVotes(date, 0); refreshSignups(date); saveSignupsNow(date); return; }
     if (a === "sign-help") { S.pasteHelp[date] = !S.pasteHelp[date]; renderSessions(); return; }
     if (a === "sign-paste") {
       // Paste replaces the poll names with the clipboard; "Paste more" (shortly after a paste) adds to
       // them, for a list spread over several screenshots. Saved straight away, with Undo. Browsers may
       // refuse to let a page read the clipboard (Apps Script pages run in a frame): then the box is made
       // ready for a long-press paste (all selected to replace, or the cursor on a new last line to add).
-      var pdate = date, more = pasteMore(pdate), prev = signText(pdate, "poll");
+      var pdate = date, more = pasteMore(pdate), prev = signText(pdate, "poll"), prevVotes = voteCount(pdate);
       var manual = function () {
         var el = $("signpoll-" + pdate); if (!el) return;
         el.focus();
@@ -1497,15 +1581,17 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       try {
         navigator.clipboard.readText().then(function (text) {
           if (!text || !text.trim()) { toast("Nothing copied yet."); return; }
-          var r = forDay(text, parse(pdate).getDay());
+          var r = pastedNames(pdate, text, more), clean = r.names.join("\n");
           var before = more ? allNames(pdate).length : 0;
-          setDraft(pdate, "poll", more && prev.trim() ? prev.replace(/\s*$/, "") + "\n" + r.text : r.text);
+          setDraft(pdate, "poll", more && prev.trim() ? prev.replace(/\s*$/, "") + "\n" + clean : clean);
           S.pastedAt[pdate] = Date.now();
           renderSessions();
           saveSignupsNow(pdate);
-          var msg = more ? "Added " + plural(allNames(pdate).length - before, "new name") + "." : "Pasted " + plural(parseNames(r.text).length, "name") + ".";
-          toast((r.note ? r.note + " " : "") + msg, 7000,
-            { label: "Undo", fn: function () { setDraft(pdate, "poll", prev); renderSessions(); saveSignupsNow(pdate); } });
+          var msg = more ? "Added " + plural(allNames(pdate).length - before, "new name") + "." : "Pasted " + plural(parseNames(clean).length, "name") + ".";
+          var sh = pollShort(pdate);
+          if (sh && sh.found < sh.votes) msg += " " + sh.found + " of " + sh.votes + " voters: not saved yet. Paste more for the rest.";
+          toast((r.note ? r.note + " " : "") + msg, 8000,
+            { label: "Undo", fn: function () { setDraft(pdate, "poll", prev); setVotes(pdate, prevVotes); renderSessions(); saveSignupsNow(pdate); } });
         }, manual);
       } catch (err) { manual(); }
       return;
@@ -1572,6 +1658,14 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   document.addEventListener("input", function (e) {
     var t = e.target;
     if (t.id === "pick-q" && S.pick) { S.pick.q = t.value; $("picklist").innerHTML = pickList(); return; }
+    if (t.classList && t.classList.contains("sign-manual")) {
+      var vd = t.dataset.date;
+      setManual(vd, parseInt(t.value, 10) || 0);
+      S.saveState[vd] = "";
+      refreshSignups(vd);
+      if (!hasYou(vd)) scheduleSave(vd); else clearTimeout(saveTimers[vd]);
+      return;
+    }
     if (!(t.classList && t.classList.contains("sign-area"))) return;
     // Recount as you type, without redrawing the text box; save once you pause.
     var d = t.dataset.date;
@@ -1583,8 +1677,32 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   // Leaving a poll box saves it straight away.
   document.addEventListener("focusout", function (e) {
     var t = e.target;
-    if (t.classList && t.classList.contains("sign-area") && saveTimers[t.dataset.date]) saveSignupsNow(t.dataset.date);
+    if (t.classList && (t.classList.contains("sign-area") || t.classList.contains("sign-manual")) && saveTimers[t.dataset.date]) saveSignupsNow(t.dataset.date);
   });
+  // The names from pasted View votes text for one session, and a note for the toast. Stops at the poll's
+  // vote count: for "Paste more", the count from this paste or the last one, less the names already there.
+  function pastedNames(date, text, more) {
+    var r = forDay(text, parse(date).getDay()), info = {}, names = parseNames(r.text, info);
+    var votes = info.votes || (more ? voteCount(date) : 0);
+    if (more && votes) {
+      var have = resolvedNames(signText(date, "poll")).map(function (n) { return n.toLowerCase(); });
+      var room = Math.max(0, votes - have.length), drop = [];
+      names.forEach(function (n) {
+        if (have.indexOf(resolveName(n).toLowerCase()) !== -1) return;
+        if (room > 0) room--; else drop.push(n);
+      });
+      info.extra += drop.length;
+      names = names.filter(function (n) { return drop.indexOf(n) === -1; });
+    }
+    setVotes(date, votes);
+    if (more) {   // a name on both screenshots goes in the box once
+      var inBox = parseNames(signText(date, "poll")).map(function (n) { return n.toLowerCase(); });
+      names = names.filter(function (n) { return inBox.indexOf(n.toLowerCase()) === -1; });
+    }
+    var note = r.note;
+    if (info.extra) note = (note ? note + " " : "") + "Left out " + plural(info.extra, "extra line") + " after the " + votes + " voters.";
+    return { names: names, note: note, more: more };
+  }
   // Pasted View votes text that covers several days, for one session: just that day's part, and a note
   // of what was left out. Text without other days' headings comes back as it is. Text headed only with
   // other days also comes back whole (never an empty paste), with a note to check it's the right session.
@@ -1604,19 +1722,25 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     var keep = secs.filter(function (x) { return x.dow === dow; }).map(function (x) { return x.text; }).join("\n");
     return { text: keep, note: "Kept the " + DAY[dow] + " names; left out " + days + ".", filtered: true };
   }
-  // Pasting into a session's poll box: keep that day's names.
+  // Pasting into a session's poll box: keep that day's names, tidied, so the box never shows the
+  // phone numbers, vote times and so on from the copied text.
   document.addEventListener("paste", function (e) {
     var t = e.target;
     if (!(t.classList && t.classList.contains("sign-area") && t.dataset.kind === "poll")) return;
     var text = e.clipboardData ? e.clipboardData.getData("text") : "";
     if (!text) return;
-    var r = forDay(text, parse(t.dataset.date).getDay());
+    var r = pastedNames(t.dataset.date, text, pasteMore(t.dataset.date)), names = r.names;
     S.pastedAt[t.dataset.date] = Date.now();
-    if (r.note) toast(r.note, 6000);
-    if (!r.filtered) return;   // nothing to separate: let the browser paste as usual
     e.preventDefault();
-    var a = t.selectionStart, b = t.selectionEnd;
-    t.value = t.value.slice(0, a) + r.text + t.value.slice(b);
+    if (!names.length) { toast(r.more ? "No new names in what was copied." : "No names found in what was copied."); return; }
+    if (r.note) toast(r.note, 6000);
+    setTimeout(function () {   // after the box has the names
+      var sh = pollShort(t.dataset.date);
+      if (sh && sh.found < sh.votes) toast((r.note ? r.note + " " : "") + sh.found + " of " + sh.votes + " voters: not saved yet. Paste more for the rest.", 8000);
+    }, 0);
+    var a = t.selectionStart, b = t.selectionEnd, before = t.value.slice(0, a), after = t.value.slice(b);
+    var ins = (before && !/\n$/.test(before) ? "\n" : "") + names.join("\n") + (after && !/^\n/.test(after) ? "\n" : "");
+    t.value = before + ins + after;
     t.dispatchEvent(new Event("input", { bubbles: true }));
   }, true);
   document.addEventListener("submit", function (e) {
@@ -1626,6 +1750,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     else if (f.id === "markform") saveMark();
     else if (f.id === "banform") saveBan();
     else if (f.id === "playerform") savePlayer();
+    else if (f.id === "picknew") pickAddNamed($("pick-new").value);
     else if (f.classList.contains("addname")) addHandName(f.dataset.date, $("addname-" + f.dataset.date).value);
   });
   document.addEventListener("keydown", function (e) {
@@ -1641,6 +1766,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     e.preventDefault(); e.stopPropagation();
     var input = $("newname"), name = input.value.trim().replace(/\s+/g, " ");
     if (!name) return;
+    if (PHONE_RE.test(name) || isUnknownNumber(name)) { toast("Use their name, not a phone number."); return; }
     if (S.players.some(function (p) { return p.name.toLowerCase() === name.toLowerCase(); })) { toast(name + " is already on the list"); return; }
     var booker = $("newbooker").checked;
     input.value = ""; $("newbooker").checked = false;
