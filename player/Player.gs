@@ -16,7 +16,7 @@ const P_EGG_GRACE_MIN = 7;
 const P_TZ = 'Europe/London';
 
 function doGet(e) {
-  return HtmlService.createHtmlOutputFromFile('Player')
+  return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Breakfast Tennis tournament')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
