@@ -8,10 +8,13 @@
  *
  * Tabs (created the first time something is saved; never read into existence):
  *   Tournaments:         Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by |
- *                        Teams | Sitting out | Team of 3 | Entry | Start | Finish | Rounds
+ *                        Teams | Sitting out | Team of 3 | Entry | Start | Finish | Rounds | Scoring | Rules |
+ *                        Player instructions
  *                        Format is Fixed (all rounds drawn at the start) or Swiss (each round drawn from the
- *                        leaderboard once the one before is finished). Win/Draw/Loss/Bye are points.
- *                        Golden eggs: 0 off, otherwise one per team, doubling its points for one round.
+ *                        leaderboard once the one before is finished). Scoring is Points (Win/Draw/Loss/Bye
+ *                        points), Games (games won) or Difference (game difference).
+ *                        Golden eggs: 0 off, otherwise one per team, doubling its score for one round.
+ *                        Rules and Player instructions: admins' own text for the player page (blank: the usual).
  *                        Entry is Codes or Open, for the player page (player/Player.gs), which also reads
  *                        Start, Finish and Rounds (copied from Settings) to know when each round starts.
  *                        Teams is how many teams to make (blank: as many as the players allow). Sitting out
@@ -36,7 +39,7 @@
 
 const TOURNAMENTS = 'Tournaments';
 const TOURNAMENTS_HEADER = ['Date', 'Name', 'Format', 'Win', 'Draw', 'Loss', 'Bye', 'Golden eggs', 'Updated', 'Updated by',
-  'Teams', 'Sitting out', 'Team of 3', 'Entry', 'Start', 'Finish', 'Rounds'];
+  'Teams', 'Sitting out', 'Team of 3', 'Entry', 'Start', 'Finish', 'Rounds', 'Scoring', 'Rules', 'Player instructions'];
 const RATINGS = 'Tournament ratings';
 const RATINGS_HEADER = ['Name', 'Gender', 'Ability', 'Updated', 'Updated by'];
 const TEAMS = 'Tournament teams';
@@ -45,7 +48,15 @@ const TEAMS_HEADER = ['Date', 'Team', 'Team name', 'Player 1', 'Player 2', 'Upda
 const FIXTURES = 'Tournament fixtures';
 const FIXTURES_HEADER = ['Date', 'Round', 'Court', 'Team A', 'Team B', 'Games A', 'Games B', 'Golden egg A', 'Golden egg B',
   'Updated', 'Updated by', 'ID', 'Reported A', 'Reported B', 'Reported by', 'Reported at'];
-const T_DEFAULTS = { name: 'Charity Doubles', format: 'Fixed', win: 3, draw: 2, loss: 1, bye: 2, eggs: 1 };
+const T_DEFAULTS = { name: 'Charity Doubles', format: 'Fixed', win: 3, draw: 2, loss: 1, bye: 2, eggs: 1, scoring: 'Points' };
+const T_TEXT_MAX = 3000;   // characters in the Rules and Player instructions
+/** Points (win/draw/loss points), Games (games won) or Difference (game difference). */
+function scoring_(v) { const t = String(v || '').trim(); return /^games/i.test(t) ? 'Games' : /^(diff|gd|game diff)/i.test(t) ? 'Difference' : 'Points'; }
+/** Text an admin typed: lines kept, spaces tidied, at most T_TEXT_MAX characters. */
+function cleanText_(v) {
+  return String(v == null ? '' : v).replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).join('\n')
+    .replace(/\n{3,}/g, '\n\n').trim().slice(0, T_TEXT_MAX);
+}
 const MAX_ABILITY = 5;
 const CODE_CHARS = 'ACDEFHJKMNPRTUVWXY34679';   // no look-alikes (0/O, 1/I/L, 2/Z, 5/S, 8/B)
 
@@ -128,6 +139,7 @@ function readTournaments_() {
     bye: num_(r[6], T_DEFAULTS.bye), eggs: num_(r[7], T_DEFAULTS.eggs),
     trio: !/^no/i.test(String(r[12] || '').trim()),
     entry: /^open/i.test(String(r[13] || '').trim()) ? 'Open' : 'Codes', rounds: num_(r[16], 3),
+    scoring: scoring_(r[17]), rules: cleanText_(r[18]), instructions: cleanText_(r[19]),
     size: num_(r[10], 0), sitOut: String(r[11] || '').split(/\n/).map(cleanName_).filter(Boolean), row: i + 2,
   })).filter(t => t.date);
 }
@@ -169,7 +181,9 @@ function hasResult_(f) { return f.ga != null || f.gb != null; }
 // ---------- API called from the page ----------
 
 /**
- * Start or change a tournament. t = { date, name?, format?, win?, draw?, loss?, bye?, eggs?, size?, sitOut?, trio? }.
+ * Start or change a tournament. t = { date, name?, format?, scoring?, win?, draw?, loss?, bye?, eggs?, size?, sitOut?,
+ * trio?, entry?, rules?, instructions? }. scoring is Points, Games or Difference; rules and instructions are text
+ * shown on the player page ('' for the usual ones).
  * size is how many teams to make ('' or 0: as many as the players allow); sitOut the names not playing.
  * Anything left out is kept as it was.
  */
@@ -201,8 +215,11 @@ function saveTournament(t) {
     const entry = t.entry != null ? (/^open/i.test(t.entry) ? 'Open' : 'Codes') : old ? old.entry : 'Codes';
     const session = config.sessions.filter(x => x.dow === dow_(date))[0];
     // The session's times and rounds are copied here for the player page, which can't read Settings.
-    values.push(size || '', sitOut.join('\n'), trio ? 'Yes' : 'No', entry, session.start, session.end, config.periods);
-    if (values[3] < values[4] || values[4] < values[5]) throw new Error('A win must be worth at least a draw, and a draw at least a loss.');
+    const scoring = t.scoring != null ? scoring_(t.scoring) : cur.scoring;
+    const rules = t.rules != null ? cleanText_(t.rules) : old ? old.rules : '';
+    const instructions = t.instructions != null ? cleanText_(t.instructions) : old ? old.instructions : '';
+    values.push(size || '', sitOut.join('\n'), trio ? 'Yes' : 'No', entry, session.start, session.end, config.periods, scoring, rules, instructions);
+    if (scoring === 'Points' && (values[3] < values[4] || values[4] < values[5])) throw new Error('A win must be worth at least a draw, and a draw at least a loss.');
     if (old && format !== old.format && readFixtures_().some(f => f.date === date)) {
       throw new Error('Clear the fixtures before changing the format.');
     }

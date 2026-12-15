@@ -62,6 +62,19 @@ tr.me td { background: var(--court-soft); }
 .games input { width: 4.5em; text-align: center; font: 700 1.4rem var(--display); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; background: var(--ink); color: var(--bg); padding: 9px 14px; border-radius: 8px; z-index: 10; max-width: calc(100% - 32px); }
 .foot { color: var(--muted); font-size: .8rem; text-align: center; }
+.busy { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 11; overflow: hidden; pointer-events: none; }
+.busy::before { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--court); border-radius: 3px; animation: busy 1.1s ease-in-out infinite; }
+@keyframes busy { from { left: -35%; } to { left: 100%; } }
+.busy-pill { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 11; display: flex; gap: 8px; align-items: center;
+  background: var(--ink); color: var(--bg); padding: 6px 12px 6px 10px; border-radius: 999px; font-size: .85rem; font-weight: 600; pointer-events: none; }
+.spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .busy::before { animation-duration: 3s; } .spin { animation-duration: 2.4s; } }
+details.help > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+details.help > summary::-webkit-details-marker { display: none; }
+details.help > summary::after { content: "Show"; color: var(--court); font-weight: 600; font-size: .9rem; }
+details.help[open] > summary::after { content: "Hide"; }
+.text p { margin: 0 0 8px; } .text p:last-child { margin: 0; }
 </style>
 </head>
 <body>
@@ -73,9 +86,11 @@ tr.me td { background: var(--court-soft); }
 </div>
 <div id="sheet" hidden></div>
 <div id="toast" class="toast" hidden></div>
+<div id="busy" class="busy" hidden></div>
+<div id="busypill" class="busy-pill" role="status" aria-live="polite" hidden><span class="spin" aria-hidden="true"></span><span id="busytext">Loading…</span></div>
 <script>
 (function () {
-  var B = null, busy = false, report = null, skew = 0;
+  var B = null, busy = false, report = null, skew = 0, folds = {};   // folds: which folding cards are open, kept across refreshes
   var me = { team: 0, code: "" };
   try { me = JSON.parse(localStorage.getItem("bt-me") || "null") || me; } catch (e) {}
   function remember() { try { localStorage.setItem("bt-me", JSON.stringify(me)); } catch (e) {} }
@@ -86,7 +101,22 @@ tr.me td { background: var(--court-soft); }
   function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
   function now() { return Date.now() + skew; }
   var tt; function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 4000); }
-  function call(fn, arg) { return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](arg); }); }
+  // The loading indicator: a bar while the sheet is being read or written, and a label for anything you're
+  // waiting on (not the background refresh).
+  var pending = { all: 0, loud: 0, saving: 0 }, pillTimer = null;
+  function busyShow() {
+    $("busy").hidden = !pending.all;
+    var pill = $("busypill");
+    if (!pending.loud) { clearTimeout(pillTimer); pillTimer = null; pill.hidden = true; return; }
+    $("busytext").textContent = pending.saving ? "Sending…" : "Loading…";
+    if (pill.hidden && !pillTimer) pillTimer = setTimeout(function () { pillTimer = null; if (pending.loud) pill.hidden = false; }, 250);
+  }
+  function call(fn, arg, quiet) {
+    var loud = !quiet, saving = loud && fn !== "getBoard";
+    pending.all++; if (loud) pending.loud++; if (saving) pending.saving++; busyShow();
+    var done = function () { pending.all--; if (loud) pending.loud--; if (saving) pending.saving--; busyShow(); };
+    return new Promise(function (ok, no) { google.script.run.withSuccessHandler(function (v) { done(); ok(v); }).withFailureHandler(function (e) { done(); no(e); })[fn](arg); });
+  }
   function err(e) { return (e && e.message ? e.message : String(e)).replace(/^Exception:\s*/, ""); }
 
   function team(no) { return B.teams.filter(function (x) { return x.team === no; })[0]; }
@@ -100,25 +130,50 @@ tr.me td { background: var(--court-soft); }
   function done(f) { return f.ga != null && f.gb != null; }
   function roundDone(r) { var fx = B.fixtures.filter(function (f) { return f.round === r; }); return fx.length > 0 && fx.every(function (f) { return !f.b || done(f); }); }
   function egg(no, round) { var x = team(no); return !!(B.tournament.eggs && x && x.egg === round); }
-  // Same scoring as the admin app, from checked scores only.
+  // Same scoring as the admin app (Points, Games won or Game difference), from checked scores only.
+  function scoring() { return B.tournament.scoring || "Points"; }
+  function byeScore(r) {
+    var t = B.tournament;
+    if (scoring() === "Points") return t.bye;
+    if (scoring() === "Difference") return 0;
+    var g = [];
+    B.fixtures.forEach(function (f) { if (f.round === r && f.b && done(f)) g.push(f.ga, f.gb); });
+    return g.length ? Math.round(g.reduce(function (a, b) { return a + b; }, 0) / g.length) : 0;
+  }
   function standings() {
     var t = B.tournament, rows = {};
     B.teams.forEach(function (x) { rows[x.team] = { team: x.team, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }; });
     B.fixtures.forEach(function (f) {
-      if (!f.b) { if (rows[f.a] && roundDone(f.round)) rows[f.a].pts += t.bye; return; }
+      if (!f.b) { if (rows[f.a] && roundDone(f.round)) rows[f.a].pts += byeScore(f.round); return; }
       if (!done(f)) return;
       [[f.a, f.ga, f.gb], [f.b, f.gb, f.ga]].forEach(function (s) {
         var r = rows[s[0]]; if (!r) return;
         r.p++; r.gf += s[1]; r.ga += s[2];
-        var p = s[1] > s[2] ? t.win : s[1] === s[2] ? t.draw : t.loss;
+        var p = scoring() === "Games" ? s[1] : scoring() === "Difference" ? s[1] - s[2] : s[1] > s[2] ? t.win : s[1] === s[2] ? t.draw : t.loss;
         r.pts += p * (egg(s[0], f.round) ? 2 : 1);
         if (s[1] > s[2]) r.w++; else if (s[1] === s[2]) r.d++; else r.l++;
       });
     });
+    var gd = function (r) { return r.gf - r.ga; };
     return Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (x, y) {
-      return y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || tname(x.team).localeCompare(tname(y.team));
+      return y.pts - x.pts ||
+        (scoring() === "Difference" ? y.gf - x.gf || y.w - x.w : scoring() === "Games" ? gd(y) - gd(x) || y.w - x.w : gd(y) - gd(x) || y.gf - x.gf) ||
+        tname(x.team).localeCompare(tname(y.team));
     });
   }
+  function tieText() { return { Points: "game difference, then games won", Games: "game difference, then wins", Difference: "games won, then wins" }[scoring()]; }
+  // The usual rules, when the organisers haven't written their own.
+  function usualRules() {
+    var t = B.tournament, out = [plural(t.rounds, "round") + ", one per period, each a timed set. When time is called, finish the point you’re on. More games wins; level games is a draw."];
+    out.push(scoring() === "Games" ? "Scoring: every game you win counts, win or lose the match."
+      : scoring() === "Difference" ? "Scoring: game difference, the games you win minus the games you lose (a 6–4 win is +2, a 4–6 loss −2)."
+      : "Points: win " + t.win + ", draw " + t.draw + ", loss " + t.loss + ".");
+    if (t.eggs) out.push("Golden egg 🥚: doubles your " + (scoring() === "Points" ? "points" : scoring() === "Games" ? "games" : "game difference, good or bad,") + " for one round.");
+    out.push("Ties on the leaderboard go to " + tieText() + ".");
+    return out;
+  }
+  var PLAYER_HELP = "Pick your team (and enter your team code, if the organisers sent one). After each match, one of the two teams taps Score and sends the games each team won. Move your golden egg to another round up to 7 minutes after that round starts. The organisers check every score and egg move before it counts.";
+  function textHtml(text) { return text.split(/\n+/).map(function (l) { return l.replace(/^\s*[•*-]\s*/, ""); }).filter(Boolean).map(function (l) { return "<p>" + esc(l) + "</p>"; }).join(""); }
   function eggOpen(r) { return now() <= B.deadlines[r - 1]; }
 
   function render() {
@@ -128,6 +183,9 @@ tr.me td { background: var(--court-soft); }
     $("title").textContent = t.name + " · " + d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " + t.start + "–" + t.finish;
     if (me.team && !team(me.team)) me.team = 0;
     var mine = me.team ? team(me.team) : null, html = "";
+
+    // How to use the page (the organisers' own words, or the usual), folded away once a team is picked.
+    html += '<details class="card help" data-k="help"' + (folds.help != null ? (folds.help ? " open" : "") : mine ? "" : " open") + '><summary><h2>How this page works</h2></summary><div class="text">' + textHtml(t.instructions || PLAYER_HELP) + "</div></details>";
 
     // Who are you
     html += '<div class="card"><h2>Your team</h2><div class="row"><select id="pick" aria-label="Your team"><option value="0">Pick your team</option>' +
@@ -145,7 +203,7 @@ tr.me td { background: var(--court-soft); }
           '<p class="hint">' + esc(names(opp, next.round)) + "</p></div>";
       }
       if (t.eggs) {
-        html += '<div><h3>Golden egg 🥚</h3><p class="hint">Doubles your points for one round. It’s on round ' + mine.egg + (mine.egg === t.rounds ? " (the last) unless you move it" : "") +
+        html += '<div><h3>Golden egg 🥚</h3><p class="hint">Doubles your ' + (scoring() === "Points" ? "points" : scoring() === "Games" ? "games" : "game difference") + ' for one round. It’s on round ' + mine.egg + (mine.egg === t.rounds ? " (the last) unless you move it" : "") +
           ". Move it until " + B.graceMin + " minutes after a round starts.</p>" +
           (mine.eggReq ? '<p class="warn">Moving to round ' + mine.eggReq + ": waiting for the organisers to check.</p>" : "") +
           '<div class="row">' + B.periods.map(function (p, i) {
@@ -158,12 +216,16 @@ tr.me td { background: var(--court-soft); }
 
     // Leaderboard
     var rows = standings();
-    html += '<div class="card"><h2>Leaderboard</h2><table><thead><tr><th class="l">#</th><th class="l">Team</th><th>P</th><th>GD</th><th>Pts</th></tr></thead><tbody>' +
+    html += '<div class="card"><h2>Leaderboard</h2><table><thead><tr><th class="l">#</th><th class="l">Team</th><th>P</th>' + (scoring() === "Difference" ? "" : "<th>GD</th>") + '<th>' + { Points: "Pts", Games: "Games", Difference: "GD" }[scoring()] + '</th></tr></thead><tbody>' +
       rows.map(function (r, i) {
         var gd = r.gf - r.ga;
         return '<tr' + (r.team === me.team ? ' class="me"' : "") + '><td class="l">' + (i + 1) + '</td><td class="l"><b>' + esc(tname(r.team)) + "</b><small>" + esc(team(r.team).players.join(", ")) + "</small></td><td>" + r.p +
-          "</td><td>" + (gd > 0 ? "+" : "") + gd + '</td><td class="pts">' + r.pts + "</td></tr>";
-      }).join("") + '</tbody></table><p class="hint">Scores count once the organisers have checked them.</p></div>';
+          "</td>" + (scoring() === "Difference" ? "" : "<td>" + (gd > 0 ? "+" : "") + gd + "</td>") + '<td class="pts">' + (scoring() === "Difference" && r.pts > 0 ? "+" : "") + r.pts + "</td></tr>";
+      }).join("") + '</tbody></table><p class="hint">Scores count once the organisers have checked them. Ties go to ' + tieText() + '.</p></div>';
+
+    // Rules
+    html += '<details class="card help" data-k="rules"' + (folds.rules ? " open" : "") + '><summary><h2>Rules</h2></summary><div class="text">' +
+      (t.rules ? textHtml(t.rules) : usualRules().map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("")) + "</div></details>";
 
     // Rounds
     for (var r = 1; r <= t.rounds; r++) {
@@ -171,7 +233,7 @@ tr.me td { background: var(--court-soft); }
       html += '<div class="card"><h2>Round ' + r + ' <span class="sub">' + hm(B.periods[r - 1].a) + "–" + hm(B.periods[r - 1].b) + "</span></h2>";
       if (!fx.length) html += '<p class="hint">Drawn when the round before is finished.</p>';
       fx.forEach(function (f) {
-        if (!f.b) { html += '<div class="bye">Bye · <b>' + esc(tname(f.a)) + "</b></div>"; return; }
+        if (!f.b) { html += '<div class="bye">Bye · <b>' + esc(tname(f.a)) + "</b>" + (scoring() === "Difference" ? "" : " · " + (scoring() === "Points" ? plural(t.bye, "point") : roundDone(r) ? plural(byeScore(r), "game") + " (the round’s average)" : "the round’s average games")) + "</div>"; return; }
         var isMe = me.team && (f.a === me.team || f.b === me.team), side = function (no, cls, won) {
           return '<span class="s ' + cls + (won ? " won" : "") + '">' + esc(tname(no)) + (egg(no, r) ? " 🥚" : "") + "<small>" + esc(names(no, r)) + "</small></span>";
         };
@@ -196,12 +258,13 @@ tr.me td { background: var(--court-soft); }
     w.hidden = false;
   }
 
-  function load() { return call("getBoard").then(function (b) { B = b; skew = b.now - Date.now(); $("status").hidden = true; render(); }).catch(function (e) { $("status").textContent = "Couldn’t load: " + err(e); $("status").hidden = false; }); }
+  function load(quiet) { return call("getBoard", undefined, quiet).then(function (b) { B = b; skew = b.now - Date.now(); $("status").hidden = true; render(); }).catch(function (e) { $("status").textContent = "Couldn’t load: " + err(e); $("status").hidden = false; }); }
   function send(fn, arg, ok) {
     busy = true;
     return call(fn, arg).then(function (b) { busy = false; B = b; render(); toast(ok); }).catch(function (e) { busy = false; toast(err(e)); });
   }
 
+  document.addEventListener("toggle", function (e) { if (e.target.dataset && e.target.dataset.k) folds[e.target.dataset.k] = e.target.open; }, true);
   document.addEventListener("change", function (e) {
     if (e.target.id === "pick") { me.team = Number(e.target.value) || 0; remember(); render(); }
   });
@@ -232,7 +295,7 @@ tr.me td { background: var(--court-soft); }
   load();
   setInterval(function () {
     var a = document.activeElement;
-    if (!document.hidden && !busy && !report && !(a && (a.tagName === "INPUT" || a.tagName === "SELECT"))) load();
+    if (!document.hidden && !busy && !report && !(a && (a.tagName === "INPUT" || a.tagName === "SELECT"))) load(true);
   }, 30000);
 })();
 </script>

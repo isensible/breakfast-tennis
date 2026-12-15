@@ -56,6 +56,8 @@ function pTournament_(date) {
     win: pNum_(r['Win'], 3), draw: pNum_(r['Draw'], 2), loss: pNum_(r['Loss'], 1), bye: pNum_(r['Bye'], 2),
     eggs: pNum_(r['Golden eggs'], 1) > 0, entry: /^open/i.test(r['Entry'] || '') ? 'Open' : 'Codes',
     start: r['Start'] || '07:00', finish: r['Finish'] || '08:30', rounds: pNum_(r['Rounds'], 3),
+    scoring: /^games/i.test(r['Scoring'] || '') ? 'Games' : /^diff/i.test(r['Scoring'] || '') ? 'Difference' : 'Points',
+    rules: String(r['Rules'] || ''), instructions: String(r['Player instructions'] || ''),
   })).filter(t => t.date).sort((a, b) => a.date.localeCompare(b.date));
   if (date) return list.filter(t => t.date === date)[0] || null;
   const today = pToday_();
