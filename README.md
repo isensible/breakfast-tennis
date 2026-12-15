@@ -98,7 +98,7 @@ Runs a doubles tournament in a session's time slot, for example a charity mornin
    - **Fixed draw** (default): all rounds drawn at the start, no rematches, so fixtures can be posted beforehand. **Redraw** until a result is in.
    - **Swiss draw** (in Settings): round 1 is drawn at the start; each later round is drawn from the leaderboard once the round before is finished (**Draw round 2**), leaders against leaders, no rematches, the bye to the lowest team that hasn't had one.
    - Tap a match to enter the games each team won (− / + or type), or move it to another court. **Clear result** undoes it. A team's golden egg round is set under the team.
-5. **Leaderboard.** Points, then game difference, then games won. Updates as results go in; when every round is in it becomes the **Final leaderboard**, with 🏆 for the winners and 🥄 for last place.
+5. **Leaderboard.** Ranked by the tournament's scoring (see below), with ties broken as it says. Updates as results go in; when every round is in it becomes the **Final leaderboard**, with 🏆 for the winners and 🥄 for last place.
 
 **Scoring** (tournament **Settings → Scoring**). Each round is a timed set; when time's called, finish the point. More games wins; level games is a draw. Three ways to score:
 
