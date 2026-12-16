@@ -112,6 +112,10 @@ A bye scores once the rest of its round is finished.
 
 - **Golden egg 🥚**: each team has one, on the last round unless it's moved. It doubles that team's score for the round: points, games won, or game difference (good or bad: −2 becomes −4). It doesn't double a bye. Tick **Golden eggs** in Settings to use them.
 
+**Times** (tournament **Settings → Times**): a tournament starts with its session's times, split evenly into rounds. Change **Round 1** (the start), any later round's start, or **Finish**, for example round 1 at 07:10. Moving the start or finish respreads the rounds evenly until you set a round by hand; **Split evenly** goes back. Courts count for a round only when booked for the whole of it, so a later finish may need courts booked for longer. Golden egg deadlines (7 minutes after a round starts) follow the times.
+
+**Team names** (tournament **Settings → Team names**): **Breakfast names** (default) or **Team numbers**, which shows every team as "Team 1", "Team 2" and so on, here, on the player page and in everything copied. The breakfast names are kept, so switching back brings them back.
+
 **Rules and player page instructions** (tournament **Settings**): the Rules card is made from the settings. To write your own, type them in **Rules**, one per line (**Start from the usual rules** fills the box to edit). They're shown under Rules, copied by **Copy rules**, and shown on the player page. **Player page instructions** is the "How this page works" text at the top of the player page; leave it blank for the usual instructions.
 
 **Copy rules**, **Copy teams**, **Copy fixtures** and **Copy leaderboard** give text ready to post in the WhatsApp group.
@@ -240,7 +244,7 @@ To release:
 
 ### Upgrading to 1.10.0 (scoring, rules, names)
 
-Paste in the new `Code.gs`, `Tournament.gs` and `Index.html`, deploy a new version, and paste the new `player/Player.gs` and `player/Index.html` into the player project and deploy that too. The **Tournaments** tab gains **Scoring**, **Rules** and **Player instructions** columns the first time a tournament is saved; existing tournaments keep scoring by points.
+Paste in the new `Code.gs`, `Tournament.gs` and `Index.html`, deploy a new version, and paste the new `player/Player.gs` and `player/Index.html` into the player project and deploy that too. The **Tournaments** tab gains **Scoring**, **Rules**, **Player instructions**, **Round starts** and **Team names** columns the first time a tournament is saved; existing tournaments keep scoring by points, breakfast names and their session's times.
 
 ### Upgrading to 1.9.0 (player page)
 
@@ -316,7 +320,7 @@ If anything looks wrong, the copy from step 1 has everything as it was.
 
 **Black marks**: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note | Player name | Updated | Updated by. Player is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. Reason is `No-show`, `Late`, `System fault` or `Other`; Status is `Active`, `Disputed` or `Cleared`. The app now writes everything to **Note**; an older **Status note** is shown after it.
 
-**Tournaments**: Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by | Teams | Sitting out | Team of 3 | Entry | Start | Finish | Rounds | Scoring | Rules | Player instructions. Format is `Fixed` or `Swiss`; then points, and golden eggs (`0` off). **Scoring** is `Points`, `Games` or `Difference`. **Rules** and **Player instructions** are your own text for the player page (blank: the usual). **Teams** is the number of teams to make (blank: fit the players); **Sitting out** lists reserves, one per line; **Team of 3** is `No` to turn off the team of three bookers (blank or `Yes`: allowed).
+**Tournaments**: Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by | Teams | Sitting out | Team of 3 | Entry | Start | Finish | Rounds | Scoring | Rules | Player instructions. Format is `Fixed` or `Swiss`; then points, and golden eggs (`0` off). **Start** and **Finish** are the tournament's times; **Round starts** each round's start, e.g. `07:10, 07:37, 08:05` (blank: an even split). **Team names** is `Fun` or `Numbers`. **Scoring** is `Points`, `Games` or `Difference`. **Rules** and **Player instructions** are your own text for the player page (blank: the usual). **Teams** is the number of teams to make (blank: fit the players); **Sitting out** lists reserves, one per line; **Team of 3** is `No` to turn off the team of three bookers (blank or `Yes`: allowed).
 
 **Tournament ratings**: Name | Gender | Ability | Updated | Updated by. One row per player name: `M` or `F`, ability 1–5.
 

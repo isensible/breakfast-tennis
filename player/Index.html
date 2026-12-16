@@ -189,7 +189,7 @@ details.help[open] > summary::after { content: "Hide"; }
 
     // Who are you
     html += '<div class="card"><h2>Your team</h2><div class="row"><select id="pick" aria-label="Your team"><option value="0">Pick your team</option>' +
-      B.teams.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (x) {
+      B.teams.slice().sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); }).map(function (x) {
         return '<option value="' + x.team + '"' + (x.team === me.team ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.players.join(", ")) + "</option>";
       }).join("") + "</select>" +
       (t.entry === "Codes" ? '<input id="code" class="code" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Team code" value="' + esc(me.code) + '">' : "") + "</div>" +
