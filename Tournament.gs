@@ -19,7 +19,7 @@
  *                        Golden eggs: 0 off, otherwise one per team, doubling its score for one round.
  *                        Rules and Player instructions: admins' own text for the player page (blank: the usual).
  *                        Entry is Codes or Open, for the player page (player/Player.gs), which also reads
- *                        Start, Finish and Rounds (copied from Settings) to know when each round starts.
+ *                        Start, Finish, Rounds (copied from Settings) and Round starts for the round times.
  *                        Teams is how many teams to make (blank: as many as the players allow). Sitting out
  *                        is signed-up players not playing (reserves), one per line. Team of 3 is No to stop
  *                        an odd number of players making one team of three bookers, who take turns.
@@ -189,8 +189,9 @@ function hasResult_(f) { return f.ga != null || f.gb != null; }
 /**
  * Start or change a tournament. t = { date, name?, format?, scoring?, win?, draw?, loss?, bye?, eggs?, size?, sitOut?,
  * trio?, entry?, rules?, instructions?, start?, finish?, roundStarts?, names? }. start and finish are 'hh:mm';
- * roundStarts each round's start (a list, the first being start), or '' for an even split; names Fun or Numbers. scoring is Points, Games or Difference; rules and instructions are text
- * shown on the player page ('' for the usual ones).
+ * roundStarts each round's start (a list, the first being start), or '' for an even split; names Fun or Numbers.
+ * scoring is Points, Games or Difference; rules and instructions are text shown on the player page ('' for the
+ * usual ones).
  * size is how many teams to make ('' or 0: as many as the players allow); sitOut the names not playing.
  * Anything left out is kept as it was.
  */
@@ -221,7 +222,7 @@ function saveTournament(t) {
     const trio = t.trio != null ? !!t.trio : old ? old.trio : true;
     const entry = t.entry != null ? (/^open/i.test(t.entry) ? 'Open' : 'Codes') : old ? old.entry : 'Codes';
     const session = config.sessions.filter(x => x.dow === dow_(date))[0];
-    // The session's times and rounds are copied here for the player page, which can't read Settings.
+    // The number of rounds is copied here for the player page, which can't read Settings.
     const scoring = t.scoring != null ? scoring_(t.scoring) : cur.scoring;
     const rules = t.rules != null ? cleanText_(t.rules) : old ? old.rules : '';
     const instructions = t.instructions != null ? cleanText_(t.instructions) : old ? old.instructions : '';
