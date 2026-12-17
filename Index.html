@@ -326,6 +326,18 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .tcount-n { font-family: var(--display); font-size: 1.5rem; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
 .btn.out { padding: 5px 6px; font-size: .82rem; color: var(--muted); }
 
+/* Tournament cards that fold: tap the heading. */
+details.tfold { display: block; padding: 0; }
+details.tfold > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 14px 16px; }
+details.tfold > summary::-webkit-details-marker { display: none; }
+details.tfold > summary::after { content: "Show"; margin-left: auto; color: var(--court); font-weight: 600; font-size: .88rem; }
+details.tfold[open] > summary::after { content: "Hide"; }
+details.tfold[open] > summary { padding-bottom: 4px; }
+.tf-title { font-family: var(--display); font-weight: 700; font-size: 1.5rem; line-height: 1.1; }
+.tf-sum { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.tf-body { display: grid; gap: 14px; padding: 0 16px 16px; }
+.tf-body > .marks-head > div:first-child:empty { display: none; }
+
 /* Loading indicator: a bar along the top while the sheet is being read or written, and a "Loading…" or
    "Saving…" label for anything you're waiting on (not the background refresh). */
 .busy { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 40; overflow: hidden; pointer-events: none; }
@@ -451,6 +463,7 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
     tconfirm: null,    // "teams": saving would clear the fixtures
     result: null,      // result sheet
     tset: null,        // tournament settings sheet
+    tfold: (function () { try { return JSON.parse(localStorage.getItem("bt-tfold") || "{}") || {}; } catch (e) { return {}; } })(),   // cards you've opened or closed
     copySheet: null    // text to copy by hand when the clipboard isn't allowed
   };
   var saveTimers = {};
@@ -2346,9 +2359,54 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
       '<p class="hint">' + (t.rules ? 'Your own rules, from Settings. They’re on the player page too.' : 'Made from the settings. To write your own, or instructions for the player page, open Settings.') + '</p>' +
       '<div><button type="button" class="btn" data-act="t-copyrules">Copy rules</button></div></div></details></div>';
     // Before the teams are saved, the order is the setup order; after, results and the leaderboard come first.
-    html += t.teams.length ? renderBoardCard(t) + renderFixturesCard(t) + renderTeamsCard(t) + renderPlayersCard(t)
-      : renderPlayersCard(t) + renderTeamsCard(t) + renderFixturesCard(t);
+    // Each card folds (tap its heading). What's open depends on how far along the tournament is, unless you've
+    // opened or closed it yourself; a folded card still says how it stands and what needs doing.
+    var sum = foldSummaries(t), cards = {
+      players: renderPlayersCard(t), teams: renderTeamsCard(t), fixtures: renderFixturesCard(t), board: renderBoardCard(t)
+    };
+    var order = t.teams.length ? ["board", "fixtures", "teams", "players"] : ["players", "teams", "fixtures"];
+    html += order.map(function (k) { return fold(k, cards[k], sum[k]); }).join("");
     el.innerHTML = html;
+  }
+  // Which cards are open until you choose: setting up, players and teams; teams saved, teams and fixtures;
+  // once drawn, fixtures and the leaderboard.
+  function foldDefault(t, key) {
+    var drafting = !!(S.tdraft && S.tdraft.date === t.date);
+    if (!t.teams.length) return key === "players" || key === "teams";
+    if (drafting) return key === "teams";
+    if (!t.fixtures.length) return key === "teams" || key === "fixtures";
+    return key === "fixtures" || key === "board";
+  }
+  // Your choice is kept for this tournament at this stage, so the next stage starts with its own defaults.
+  function foldStage(t) { return !t.teams.length ? "setup" : S.tdraft && S.tdraft.date === t.date ? "change" : !t.fixtures.length ? "draw" : "play"; }
+  function foldKey(t, key) { return t.date + ":" + foldStage(t) + ":" + key; }
+  function foldOpen(t, key) { var v = S.tfold[foldKey(t, key)]; return v != null ? v : foldDefault(t, key); }
+  // One line for each card's heading, and anything that needs doing (shown even when it's folded).
+  function foldSummaries(t) {
+    var field = tField(t.date), todo = field.filter(function (n) { return !rated(n); }).length;
+    var out = tSigned(t.date).filter(function (n) { return sitsOut(t, n); }).length;
+    var drafting = !!(S.tdraft && S.tdraft.date === t.date);
+    var eggReqs = t.teams.filter(function (x) { return x.eggReq; }).length;
+    var reported = t.fixtures.filter(function (f) { return f.ra != null; }).length;
+    var need = Math.floor(t.teams.length / 2), shortR = t.teams.length ? tCourts(t.date).filter(function (c) { return c.length < need; }).length : 0;
+    var cur = 0; for (var r = 1; r <= tRounds(); r++) if (!roundDone(t, r)) { cur = r; break; }
+    var rows = t.fixtures.length ? standings(t) : [], lead = rows[0];
+    return {
+      players: { text: field.length + " playing" + (out ? " · " + out + " out" : ""), flag: todo ? todo + " to rate" : "" },
+      teams: { text: drafting ? "changing" : t.teams.length ? plural(t.teams.length, "team") : "not made yet",
+        flag: drafting ? "not saved" : eggReqs ? plural(eggReqs, "egg move") + " to check" : "" },
+      fixtures: { text: !t.fixtures.length ? "not drawn" : cur ? "round " + cur + " of " + tRounds() : "all played",
+        flag: reported ? plural(reported, "score") + " to check" : shortR ? "short of courts" : "" },
+      board: { text: lead && lead.p ? (cur ? "leading: " : "winner: ") + teamName(t, lead.team) + ", " + scoreText(t, lead.pts) : "no results yet", flag: "" }
+    };
+  }
+  function fold(key, card, sum) {
+    if (!card) return "";
+    var title = (card.match(/<h2>([^<]*)<\/h2>/) || [])[1] || key;
+    var body = card.replace(/^<div class="panel">/, "").replace(/<\/div>$/, "").replace(/<h2>[^<]*<\/h2>/, "");
+    return '<details class="panel tfold" data-fold="' + key + '"' + (foldOpen(tour(), key) ? " open" : "") + '><summary>' +
+      '<span class="tf-title">' + title + '</span><span class="tf-sum">' + esc(sum.text) + '</span>' +
+      (sum.flag ? '<span class="tag warn">' + esc(sum.flag) + '</span>' : '') + '</summary><div class="tf-body">' + body + '</div></details>';
   }
 
   // ---------- result sheet ----------
@@ -2625,6 +2683,15 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
   }
 
   // ---------- events ----------
+  // Opening or closing a tournament card is remembered (on this device), and then the stage no longer decides.
+  document.addEventListener("click", function (e) {
+    var sm = e.target.closest("details.tfold > summary"); if (!sm) return;
+    var d = sm.parentNode, t = tour(); if (!t) return;
+    S.tfold[foldKey(t, d.dataset.fold)] = !d.open;
+    // Keep only the latest few choices.
+    var ks = Object.keys(S.tfold); if (ks.length > 40) ks.slice(0, ks.length - 40).forEach(function (k) { delete S.tfold[k]; });
+    try { localStorage.setItem("bt-tfold", JSON.stringify(S.tfold)); } catch (err) { /* remembered until reload */ }
+  });
   document.addEventListener("click", function (e) {
     var tab = e.target.closest(".tabs button");
     if (tab) { S.tab = tab.dataset.tab; render(); return; }

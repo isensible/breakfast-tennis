@@ -100,6 +100,8 @@ Runs a doubles tournament in a session's time slot, for example a charity mornin
    - Tap a match to enter the games each team won (− / + or type), or move it to another court. **Clear result** undoes it. A team's golden egg round is set under the team.
 5. **Leaderboard.** Ranked by the tournament's scoring (see below), with ties broken as it says. Updates as results go in; when every round is in it becomes the **Final leaderboard**, with 🏆 for the winners and 🥄 for last place.
 
+Each card (Players, Teams, Fixtures and results, Leaderboard) folds: tap its heading to show or hide it. A folded card still shows how it stands, such as "round 2 of 3", and anything waiting for you, such as "1 score to check". Which cards are open follows the stage: Players and Teams while you set up, then Teams and Fixtures, then Fixtures and the Leaderboard once the fixtures are drawn. Open or close one yourself and that's remembered on your device for that tournament until the next stage.
+
 **Scoring** (tournament **Settings → Scoring**). Each round is a timed set; when time's called, finish the point. More games wins; level games is a draw. Three ways to score:
 
 | Scoring | A team scores | A bye scores | Ties go to |
