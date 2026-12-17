@@ -18,6 +18,7 @@ const P_TZ = 'Europe/London';
 function doGet(e) {
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Breakfast Tennis tournament')
+    .setFaviconUrl('https://raw.githubusercontent.com/isensible/breakfast-tennis/main/favicon.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
