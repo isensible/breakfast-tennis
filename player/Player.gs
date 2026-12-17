@@ -16,7 +16,7 @@ const P_EGG_GRACE_MIN = 7;
 const P_TZ = 'Europe/London';
 
 function doGet(e) {
-  return HtmlService.createHtmlOutputFromFile('Player')
+  return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Breakfast Tennis tournament')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
@@ -56,14 +56,22 @@ function pTournament_(date) {
     win: pNum_(r['Win'], 3), draw: pNum_(r['Draw'], 2), loss: pNum_(r['Loss'], 1), bye: pNum_(r['Bye'], 2),
     eggs: pNum_(r['Golden eggs'], 1) > 0, entry: /^open/i.test(r['Entry'] || '') ? 'Open' : 'Codes',
     start: r['Start'] || '07:00', finish: r['Finish'] || '08:30', rounds: pNum_(r['Rounds'], 3),
+    scoring: /^games/i.test(r['Scoring'] || '') ? 'Games' : /^diff/i.test(r['Scoring'] || '') ? 'Difference' : 'Points',
+    rules: String(r['Rules'] || ''), instructions: String(r['Player instructions'] || ''),
+    roundStarts: String(r['Round starts'] || '').split(/[,;\s]+/).filter(x => /^\d{1,2}:\d{2}$/.test(x)),
+    names: /^num/i.test(r['Team names'] || '') ? 'Numbers' : 'Fun',
   })).filter(t => t.date).sort((a, b) => a.date.localeCompare(b.date));
   if (date) return list.filter(t => t.date === date)[0] || null;
   const today = pToday_();
   return list.filter(t => t.date >= today)[0] || list[list.length - 1] || null;
 }
-/** When each round starts and ends (minutes from midnight), splitting the session evenly. */
+/** When each round starts and ends (minutes from midnight): the admins' round starts, or an even split. */
 function pPeriods_(t) {
   const a = pMin_(t.start), b = pMin_(t.finish), len = (b - a) / t.rounds, out = [];
+  if (t.roundStarts.length === t.rounds) {
+    const st = t.roundStarts.map(pMin_);
+    return st.map((x, i) => ({ a: x, b: i + 1 < st.length ? st[i + 1] : b }));
+  }
   for (let i = 0; i < t.rounds; i++) out.push({ a: Math.round(a + i * len), b: Math.round(a + (i + 1) * len) });
   return out;
 }
@@ -75,7 +83,7 @@ function pEggDeadline_(t, round) {
 }
 function pTeams_(t) {
   return pTab_('Tournament teams').filter(r => pDate_(r['Date']) === t.date && Number(r['Team']) > 0).map(r => ({
-    team: Number(r['Team']), name: r['Team name'], players: [r['Player 1'], r['Player 2'], r['Player 3']].filter(Boolean),
+    team: Number(r['Team']), name: t.names === 'Numbers' ? 'Team ' + Number(r['Team']) : r['Team name'], players: [r['Player 1'], r['Player 2'], r['Player 3']].filter(Boolean),
     code: String(r['Code'] || '').toUpperCase(), egg: pNum_(r['Egg round'], 0) || t.rounds, eggReq: pNum_(r['Egg request'], 0), row: r.row,
   }));
 }

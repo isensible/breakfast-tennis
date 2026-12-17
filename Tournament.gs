@@ -8,12 +8,18 @@
  *
  * Tabs (created the first time something is saved; never read into existence):
  *   Tournaments:         Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by |
- *                        Teams | Sitting out | Team of 3 | Entry | Start | Finish | Rounds
+ *                        Teams | Sitting out | Team of 3 | Entry | Start | Finish | Rounds | Scoring | Rules |
+ *                        Player instructions | Round starts | Team names
+ *                        Start and Finish are the tournament's own times (the session's to begin with); Round
+ *                        starts lists each round's start ("07:10, 07:35, 08:00"), blank for an even split.
+ *                        Team names is Fun (breakfast names) or Numbers ("Team 1").
  *                        Format is Fixed (all rounds drawn at the start) or Swiss (each round drawn from the
- *                        leaderboard once the one before is finished). Win/Draw/Loss/Bye are points.
- *                        Golden eggs: 0 off, otherwise one per team, doubling its points for one round.
+ *                        leaderboard once the one before is finished). Scoring is Points (Win/Draw/Loss/Bye
+ *                        points), Games (games won) or Difference (game difference).
+ *                        Golden eggs: 0 off, otherwise one per team, doubling its score for one round.
+ *                        Rules and Player instructions: admins' own text for the player page (blank: the usual).
  *                        Entry is Codes or Open, for the player page (player/Player.gs), which also reads
- *                        Start, Finish and Rounds (copied from Settings) to know when each round starts.
+ *                        Start, Finish, Rounds (copied from Settings) and Round starts for the round times.
  *                        Teams is how many teams to make (blank: as many as the players allow). Sitting out
  *                        is signed-up players not playing (reserves), one per line. Team of 3 is No to stop
  *                        an odd number of players making one team of three bookers, who take turns.
@@ -36,7 +42,8 @@
 
 const TOURNAMENTS = 'Tournaments';
 const TOURNAMENTS_HEADER = ['Date', 'Name', 'Format', 'Win', 'Draw', 'Loss', 'Bye', 'Golden eggs', 'Updated', 'Updated by',
-  'Teams', 'Sitting out', 'Team of 3', 'Entry', 'Start', 'Finish', 'Rounds'];
+  'Teams', 'Sitting out', 'Team of 3', 'Entry', 'Start', 'Finish', 'Rounds', 'Scoring', 'Rules', 'Player instructions',
+  'Round starts', 'Team names'];
 const RATINGS = 'Tournament ratings';
 const RATINGS_HEADER = ['Name', 'Gender', 'Ability', 'Updated', 'Updated by'];
 const TEAMS = 'Tournament teams';
@@ -45,7 +52,15 @@ const TEAMS_HEADER = ['Date', 'Team', 'Team name', 'Player 1', 'Player 2', 'Upda
 const FIXTURES = 'Tournament fixtures';
 const FIXTURES_HEADER = ['Date', 'Round', 'Court', 'Team A', 'Team B', 'Games A', 'Games B', 'Golden egg A', 'Golden egg B',
   'Updated', 'Updated by', 'ID', 'Reported A', 'Reported B', 'Reported by', 'Reported at'];
-const T_DEFAULTS = { name: 'Charity Doubles', format: 'Fixed', win: 3, draw: 2, loss: 1, bye: 2, eggs: 1 };
+const T_DEFAULTS = { name: 'Charity Doubles', format: 'Fixed', win: 3, draw: 2, loss: 1, bye: 2, eggs: 1, scoring: 'Points' };
+const T_TEXT_MAX = 3000;   // characters in the Rules and Player instructions
+/** Points (win/draw/loss points), Games (games won) or Difference (game difference). */
+function scoring_(v) { const t = String(v || '').trim(); return /^games/i.test(t) ? 'Games' : /^(diff|gd|game diff)/i.test(t) ? 'Difference' : 'Points'; }
+/** Text an admin typed: lines kept, spaces tidied, at most T_TEXT_MAX characters. */
+function cleanText_(v) {
+  return String(v == null ? '' : v).replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).join('\n')
+    .replace(/\n{3,}/g, '\n\n').trim().slice(0, T_TEXT_MAX);
+}
 const MAX_ABILITY = 5;
 const CODE_CHARS = 'ACDEFHJKMNPRTUVWXY34679';   // no look-alikes (0/O, 1/I/L, 2/Z, 5/S, 8/B)
 
@@ -128,6 +143,9 @@ function readTournaments_() {
     bye: num_(r[6], T_DEFAULTS.bye), eggs: num_(r[7], T_DEFAULTS.eggs),
     trio: !/^no/i.test(String(r[12] || '').trim()),
     entry: /^open/i.test(String(r[13] || '').trim()) ? 'Open' : 'Codes', rounds: num_(r[16], 3),
+    scoring: scoring_(r[17]), rules: cleanText_(r[18]), instructions: cleanText_(r[19]),
+    start: time_(r[14]), finish: time_(r[15]), roundStarts: String(r[20] || '').split(/[,;\s]+/).map(time_).filter(Boolean),
+    names: /^num/i.test(String(r[21] || '').trim()) ? 'Numbers' : 'Fun',
     size: num_(r[10], 0), sitOut: String(r[11] || '').split(/\n/).map(cleanName_).filter(Boolean), row: i + 2,
   })).filter(t => t.date);
 }
@@ -169,7 +187,11 @@ function hasResult_(f) { return f.ga != null || f.gb != null; }
 // ---------- API called from the page ----------
 
 /**
- * Start or change a tournament. t = { date, name?, format?, win?, draw?, loss?, bye?, eggs?, size?, sitOut?, trio? }.
+ * Start or change a tournament. t = { date, name?, format?, scoring?, win?, draw?, loss?, bye?, eggs?, size?, sitOut?,
+ * trio?, entry?, rules?, instructions?, start?, finish?, roundStarts?, names? }. start and finish are 'hh:mm';
+ * roundStarts each round's start (a list, the first being start), or '' for an even split; names Fun or Numbers.
+ * scoring is Points, Games or Difference; rules and instructions are text shown on the player page ('' for the
+ * usual ones).
  * size is how many teams to make ('' or 0: as many as the players allow); sitOut the names not playing.
  * Anything left out is kept as it was.
  */
@@ -200,9 +222,29 @@ function saveTournament(t) {
     const trio = t.trio != null ? !!t.trio : old ? old.trio : true;
     const entry = t.entry != null ? (/^open/i.test(t.entry) ? 'Open' : 'Codes') : old ? old.entry : 'Codes';
     const session = config.sessions.filter(x => x.dow === dow_(date))[0];
-    // The session's times and rounds are copied here for the player page, which can't read Settings.
-    values.push(size || '', sitOut.join('\n'), trio ? 'Yes' : 'No', entry, session.start, session.end, config.periods);
-    if (values[3] < values[4] || values[4] < values[5]) throw new Error('A win must be worth at least a draw, and a draw at least a loss.');
+    // The number of rounds is copied here for the player page, which can't read Settings.
+    const scoring = t.scoring != null ? scoring_(t.scoring) : cur.scoring;
+    const rules = t.rules != null ? cleanText_(t.rules) : old ? old.rules : '';
+    const instructions = t.instructions != null ? cleanText_(t.instructions) : old ? old.instructions : '';
+    // The tournament's own times: the session's unless changed. Rounds can start at any time, e.g. 07:10.
+    const hhmm = (v, label) => { const x = time_(v); if (!x) throw new Error(label + ': enter a 24-hour time, e.g. 07:10.'); return x; };
+    const start = t.start != null ? hhmm(t.start, 'Start') : old && old.start ? old.start : session.start;
+    const finish = t.finish != null ? hhmm(t.finish, 'Finish') : old && old.finish ? old.finish : session.end;
+    if (finish <= start) throw new Error('Finish must be after the start.');
+    let roundStarts = t.roundStarts != null ? (Array.isArray(t.roundStarts) ? t.roundStarts : String(t.roundStarts).split(/[,;\s]+/)).filter(x => String(x).trim()).map((x, i) => hhmm(x, 'Round ' + (i + 1)))
+      : old ? old.roundStarts : [];
+    if (roundStarts.length && roundStarts.length !== config.periods) roundStarts = [];   // the number of rounds has changed: split evenly
+    if (roundStarts.length) {
+      if (roundStarts[0] !== start) throw new Error('Round 1 starts when the tournament starts.');
+      roundStarts.forEach((x, i) => {
+        if (i && x <= roundStarts[i - 1]) throw new Error('Round ' + (i + 1) + ' must start after round ' + i + '.');
+        if (x >= finish) throw new Error('Round ' + (i + 1) + ' must start before the finish.');
+      });
+    }
+    const names = t.names != null ? (/^num/i.test(t.names) ? 'Numbers' : 'Fun') : old ? old.names : 'Fun';
+    values.push(size || '', sitOut.join('\n'), trio ? 'Yes' : 'No', entry, start, finish, config.periods, scoring, rules, instructions,
+      roundStarts.join(', '), names);
+    if (scoring === 'Points' && (values[3] < values[4] || values[4] < values[5])) throw new Error('A win must be worth at least a draw, and a draw at least a loss.');
     if (old && format !== old.format && readFixtures_().some(f => f.date === date)) {
       throw new Error('Clear the fixtures before changing the format.');
     }

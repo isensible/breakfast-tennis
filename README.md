@@ -61,7 +61,7 @@ Players sign up for each session through the weekly WhatsApp poll, but some don'
   3. the player everyone else's aliases agree on.
 - **Names with "?"** (dashed) aren't a player on the list yet. They still count. Tap one to say who it is:
   - pick the player (it becomes your alias for them, so it's recognised for you from then on); or
-  - **Add as a new player**, if they'll be named on bookings.
+  - **Add as a new player**: type the name everyone will know them by (it starts as the WhatsApp name), and choose whether to **Remember** the WhatsApp name as your alias for them. Unticked, only this list changes, and the name shows with "?" again in the next poll.
   - If other admins' aliases point at different players, those players are listed first, and the **Sign-ups** line says "1 to check".
 - **"You"** is your own vote, which means a different person for each admin. Tap **You ?** and pick yourself once; it's recognised for you from then on. Until then the sign-ups aren't saved or copied, so "You" never reaches the sheet or the group.
 - **From a phone** (**How?** beside the poll box shows these steps): open the poll in the WhatsApp app, tap **View votes**, screenshot it, and open the screenshot so its text can be selected (iPhone: in Photos with **Live Text**; Android: with Google Lens or Gemini). Touch and hold the text, tap **Select all**, then **Copy**. Tap **Paste** beside the poll box. There's no need to edit the copied text first:
@@ -85,7 +85,7 @@ Runs a doubles tournament in a session's time slot, for example a charity mornin
    - **Out** beside a player makes them a reserve: still signed up, but not playing. They're listed under **Sitting out**, with **Play** to bring them back.
 2. **Number of teams.** By default it fits the players (30 playing makes 15 teams). Use **−** and **+** to set it yourself, for example 16 teams so there's no bye. When the players and teams don't match, the card says what to do: "16 teams need 32 players and 30 are playing: add 2 stand-ins, or make 15 teams", or "15 teams take 30 players and 33 are playing: sit 3 out…" with **Sit out the last 3 to sign up**. **Fit the players** goes back to the default. If teams are already saved and the number changes, tap **Change**, then **Reshuffle**.
    - **Team of 3:** when there's one player too many for teams of two (33 players and no number set, or 33 for 16 teams), one team has three players who take turns: one sits out each round, a different one each time. It must be three **bookers** (ticked **Books courts** on the Players tab), so the app picks them from the bookers playing, mixed if it can, and the card says so if fewer than 3 bookers are playing. Its strength is the average of its pairs. The fixtures show who sits out (for example "Beth & Carl (Adam sits out)"), and the rules name who sits out which round. Untick **If the numbers are odd, one team of 3 bookers who take turns** to turn it off; then an odd number of players asks you to sit one out or add a stand-in.
-3. **Teams.** **Make teams** pairs everyone: as many mixed teams as the numbers allow, then strongest with weakest so team strengths (the two abilities added) come out as even as possible. Each team gets a breakfast name. Nothing is saved yet: **Reshuffle** for a different, equally balanced set; tap two players to swap them; rename a team in its box; then **Save teams**. A team that isn't mixed is labelled. The players playing must match the number of teams first (see step 2).
+3. **Teams.** **Make teams** pairs everyone: as many mixed teams as the numbers allow, then strongest with weakest so team strengths (the two abilities added) come out as even as possible. Each team gets a breakfast name (or, with **Team names: Team numbers** in Settings, just its number). Nothing is saved yet: **Reshuffle** for a different, equally balanced set; tap two players to swap them; rename a team in its box; then **Save teams**. A team that isn't mixed is labelled. The players playing must match the number of teams first (see step 2).
    - If someone drops out, they show dashed under their team, and anyone signed up since shows under **Not in a team**: tap **Change**, tap the newcomer, then the player they replace.
    - **Any pairing can be changed at any time**, even after results are in: tap **Change**, then two players to swap them. A team keeps its number, name and results when its players change.
    - **No-shows on the day:** tap **Change**, tap the player, then **… didn't turn up**. They're marked as sitting out, and anyone left on their own is placed (along with anyone playing who isn't in a team):
@@ -94,17 +94,29 @@ Runs a doubles tournament in a session's time slot, for example a charity mornin
      - if there's already a team of 3, or no team of two bookers, the one left over is shown under **Not in a team** to place by hand.
      A message says what happened. Check it, change anything you like, then **Save teams**.
    - When teams come or go, the rounds not yet played need redrawing: the Fixtures card says so and **Redraw** draws them again for the current teams, with no rematches. Results already in are kept; a team that no longer exists drops off the leaderboard.
-4. **Fixtures and results.** **Draw fixtures** makes one round per period (3 by default, so 07:00–07:30, 07:30–08:00, 08:00–08:30 on Sundays). Matches go on the courts booked for the whole of that period, lowest number first, and the card warns when a round is short of courts. With an odd number of teams one team has a bye each round, a different team each time.
+4. **Fixtures and results.** **Draw fixtures** makes one round per period (3 by default, so 07:00–07:30, 07:30–08:00, 08:00–08:30 on Sundays, unless you change the times: see **Times** below). Matches go on the courts booked for the whole of that round, lowest number first, and the card warns when a round is short of courts. With an odd number of teams one team has a bye each round, a different team each time.
    - **Fixed draw** (default): all rounds drawn at the start, no rematches, so fixtures can be posted beforehand. **Redraw** until a result is in.
    - **Swiss draw** (in Settings): round 1 is drawn at the start; each later round is drawn from the leaderboard once the round before is finished (**Draw round 2**), leaders against leaders, no rematches, the bye to the lowest team that hasn't had one.
-   - Tap a match to enter the games each team won (− / + or type), mark a **golden egg**, or move it to another court. **Clear result** undoes it.
-5. **Leaderboard.** Points, then game difference, then games won. Updates as results go in; when every round is in it becomes the **Final leaderboard**, with 🏆 for the winners and 🥄 for last place.
+   - Tap a match to enter the games each team won (− / + or type), or move it to another court. **Clear result** undoes it. A team's golden egg round is set under the team.
+5. **Leaderboard.** Ranked by the tournament's scoring (see below), with ties broken as it says. Updates as results go in; when every round is in it becomes the **Final leaderboard**, with 🏆 for the winners and 🥄 for last place.
 
-**Scoring** (change the numbers in **Settings**):
+**Scoring** (tournament **Settings → Scoring**). Each round is a timed set; when time's called, finish the point. More games wins; level games is a draw. Three ways to score:
 
-- Each round is a timed set; when time's called, finish the point. More games wins; level games is a draw.
-- **Win 3, draw 2, loss 1**: everyone scores for getting up early. A **bye** scores 2 once the rest of its round is finished.
-- **Golden egg 🥚**: each team has one. Played before a match starts, it doubles that team's points for the match (a win is 6, a loss still 2). It's marked on the result. **Golden eggs per team** can be 0 (off) or more.
+| Scoring | A team scores | A bye scores | Ties go to |
+|---|---|---|---|
+| **Points** (default) | win 3, draw 2, loss 1 (change them in Settings): everyone scores for getting up early | 2 | game difference, then games won |
+| **Games won** | every game it wins, win or lose the match | the round's average games won (rounded) | game difference, then wins |
+| **Game difference** | games won minus games lost (6–4 is +2, 4–6 is −2) | 0 | games won, then wins |
+
+A bye scores once the rest of its round is finished.
+
+- **Golden egg 🥚**: each team has one, on the last round unless it's moved. It doubles that team's score for the round: points, games won, or game difference (good or bad: −2 becomes −4). It doesn't double a bye. Tick **Golden eggs** in Settings to use them.
+
+**Times** (tournament **Settings → Times**): a tournament starts with its session's times, split evenly into rounds. Change **Round 1** (the start), any later round's start, or **Finish**, for example round 1 at 07:10. Moving the start or finish respreads the rounds evenly until you set a round by hand; **Split evenly** goes back. Courts count for a round only when booked for the whole of it, so a later finish may need courts booked for longer. Golden egg deadlines (7 minutes after a round starts) follow the times.
+
+**Team names** (tournament **Settings → Team names**): **Breakfast names** (default) or **Team numbers**, which shows every team as "Team 1", "Team 2" and so on, here, on the player page and in everything copied. The breakfast names are kept, so switching back brings them back.
+
+**Rules and player page instructions** (tournament **Settings**): the Rules card is made from the settings. To write your own, type them in **Rules**, one per line (**Start from the usual rules** fills the box to edit). They're shown under Rules, copied by **Copy rules**, and shown on the player page. **Player page instructions** is the "How this page works" text at the top of the player page; leave it blank for the usual instructions.
 
 **Copy rules**, **Copy teams**, **Copy fixtures** and **Copy leaderboard** give text ready to post in the WhatsApp group.
 
@@ -128,11 +140,11 @@ An optional second web app that players open on their phones: no sign-in, no acc
 1. Create a new Google Sheet, e.g. "Breakfast Tennis tournaments". Share it with every admin as an **Editor**.
 2. In the admin sheet's **Settings** tab, put that sheet's link in the **Tournament sheet** row (add the row if your Settings tab is older: anywhere, e.g. under **Periods per session**). The admin app now keeps tournaments there (ratings stay in the admin sheet). Admins are asked to approve the app again once, because it now opens another spreadsheet.
 3. Open the admin app's Tournament tab once, and start the tournament there (or, if you'd started one before step 2, start it again: it's in the old place).
-4. In the **new** sheet: **Extensions → Apps Script**. Replace `Code.gs` with `player/Player.gs`; add an HTML file named `Player` with `player/Player.html`. In **Project Settings** tick "Show appsscript.json" and paste in `player/appsscript.json`.
+4. In the **new** sheet: **Extensions → Apps Script**. Replace `Code.gs` with `player/Player.gs`; add an HTML file named `Index` with `player/Index.html`. In **Project Settings** tick "Show appsscript.json" and paste in `player/appsscript.json`.
 5. **Deploy → New deployment → Web app**: *Execute as: Me*, *Who has access: Anyone*. Authorise it, and copy the URL.
 6. Put that URL in the admin sheet's **Settings** tab, **Player page** row. The Tournament tab then has **Copy player link**, and the copied rules include it.
 
-The page refreshes itself every 30 seconds. Players' choice of team and code are remembered on their phone.
+Each player's page shows **How this page works** (your instructions, or the usual ones) and the **Rules** (yours, or a short version made from the settings). The page is always up. It shows the next tournament (today's, or the soonest after today), or the most recent one once they're all over, so the final leaderboard stays up. The page refreshes itself every 30 seconds. Players' choice of team and code are remembered on their phone.
 
 ### Players
 
@@ -141,7 +153,8 @@ The **Players** tab lists everyone who books courts or plays on a booking, with 
 - **Books courts:** tick for the people who book courts. Only bookers appear under "Booked by" in the booking form.
 - **Remove:** a player who is on a booking or has a black mark can't be removed; untick Books courts instead.
 - Names must be unique; add an initial to tell two people apart.
-- **Your names for them** (aliases): other names a player signs up under, usually their name in your phone contacts, such as "Bob Tennis". Separate them with `;`.
+- **How names work** (at the bottom of the tab) explains the shared name and WhatsApp aliases for admins.
+- **Your names for them** (aliases): other names a player signs up under, usually their name in your phone contacts, such as "Bob Tennis". Each is in its own box: change it, remove it with **×**, or add another with **+ Another name**.
   - Each admin has their own, because contacts differ: your "Dave" may not be someone else's. The edit form lists other admins' names for the player; theirs are theirs to change, or edit the **Aliases** tab.
   - An alias can't be another player's actual name. The Players search finds people by alias too.
   - **Renaming** a player keeps their old name as an alias for everyone, so sign-up lists saved or pasted with the old name still match them.
@@ -213,6 +226,10 @@ The message under the title names the Google account the app is running as, and 
 
 After editing, use **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The URL stays the same.
 
+### Loading indicator
+
+While the app is reading or writing the sheet, a bar runs along the top of the page. For anything you're waiting on, "Loading…" or "Saving…" shows too (the player page says "Sending…"). The background refresh every 30 seconds shows only the bar.
+
 ### Versions
 
 The app's version is shown at the bottom of the page. Anyone with the page open when a new version is deployed sees "A new version of the app is available" with a **Reload** link within 30 seconds, so admins don't keep working on old code.
@@ -224,6 +241,10 @@ To release:
    - The app tells anyone who opens it from an older Eggstension to update.
    - Eggstension's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
 3. Commit both to GitHub, so the repo matches what's deployed.
+
+### Upgrading to 1.10.0 (scoring, rules, times, names)
+
+Paste in the new `Code.gs`, `Tournament.gs` and `Index.html`, deploy a new version, and paste the new `player/Player.gs` and `player/Index.html` into the player project and deploy that too. The **Tournaments** tab gains **Scoring**, **Rules**, **Player instructions**, **Round starts** and **Team names** columns the first time a tournament is saved; existing tournaments keep scoring by points, breakfast names and their session's times.
 
 ### Upgrading to 1.9.0 (player page)
 
@@ -299,13 +320,13 @@ If anything looks wrong, the copy from step 1 has everything as it was.
 
 **Black marks**: ID | Date | Player | Reason | Session | Booking | Note | Status | Status note | Player name | Updated | Updated by. Player is a player ID; on a row you add by hand you can leave it blank and type the name under **Player name**. Reason is `No-show`, `Late`, `System fault` or `Other`; Status is `Active`, `Disputed` or `Cleared`. The app now writes everything to **Note**; an older **Status note** is shown after it.
 
-**Tournaments**: Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by | Teams | Sitting out | Team of 3. Format is `Fixed` or `Swiss`; then points, and golden eggs per team. **Teams** is the number of teams to make (blank: fit the players); **Sitting out** lists reserves, one per line; **Team of 3** is `No` to turn off the team of three bookers (blank or `Yes`: allowed).
+**Tournaments**: Date | Name | Format | Win | Draw | Loss | Bye | Golden eggs | Updated | Updated by | Teams | Sitting out | Team of 3 | Entry | Start | Finish | Rounds | Scoring | Rules | Player instructions | Round starts | Team names. Format is `Fixed` or `Swiss`; then points, and golden eggs (`0` off). **Start** and **Finish** are the tournament's times; **Round starts** each round's start, e.g. `07:10, 07:37, 08:05` (blank: an even split). **Team names** is `Fun` or `Numbers`. **Scoring** is `Points`, `Games` or `Difference`. **Rules** and **Player instructions** are your own text for the player page (blank: the usual). **Teams** is the number of teams to make (blank: fit the players); **Sitting out** lists reserves, one per line; **Team of 3** is `No` to turn off the team of three bookers (blank or `Yes`: allowed).
 
 **Tournament ratings**: Name | Gender | Ability | Updated | Updated by. One row per player name: `M` or `F`, ability 1–5.
 
-**Tournament teams**: Date | Team | Team name | Player 1 | Player 2 | Updated | Updated by | Player 3. **Player 3** is filled in only for a team of three.
+**Tournament teams**: Date | Team | Team name | Player 1 | Player 2 | Updated | Updated by | Player 3 | Code | Egg round | Egg request | Egg requested. **Player 3** is filled in only for a team of three. **Code** is the team's code for the player page; **Egg round** the round its golden egg is on (blank: the last); **Egg request** a round asked for on the player page, waiting for an admin.
 
-**Tournament fixtures**: Date | Round | Court | Team A | Team B | Games A | Games B | Golden egg A | Golden egg B | Updated | Updated by | ID. Teams by number; Team B blank is a bye. Golden egg columns hold `Yes` when played.
+**Tournament fixtures**: Date | Round | Court | Team A | Team B | Games A | Games B | Golden egg A | Golden egg B | Updated | Updated by | ID | Reported A | Reported B | Reported by | Reported at. Teams by number; Team B blank is a bye. **Games** are the checked result; **Reported** a score sent from the player page, waiting for an admin. The Golden egg columns are from 1.8 and no longer used.
 
 ## Deployments
 
