@@ -66,6 +66,12 @@ h1 .logo { width: 1.25em; height: 1.25em; margin-right: .3em; flex: none; }
 .session { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; }
 .session.past .session-head, .session.past .board { opacity: .62; }
 .session-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+details.session { display: block; }
+details.session > summary { list-style: none; cursor: pointer; }
+details.session > summary::-webkit-details-marker { display: none; }
+details.session > summary::after { content: "Show"; color: var(--court); font-weight: 600; font-size: .88rem; }
+details.session[open] > summary::after { content: "Hide"; }
+.session-body { display: grid; gap: 12px; margin-top: 12px; }
 .session-head h2 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.5rem; line-height: 1.1; }
 .session-head .time { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 500; }
 .session-head .count { margin-left: auto; font-variant-numeric: tabular-nums; font-size: .9rem; display: flex; gap: 10px; flex-wrap: wrap; }
@@ -463,6 +469,7 @@ details.tfold[open] > summary { padding-bottom: 4px; }
     tconfirm: null,    // "teams": saving would clear the fixtures
     result: null,      // result sheet
     tset: null,        // tournament settings sheet
+    sfold: (function () { try { return JSON.parse(localStorage.getItem("bt-sfold") || "{}") || {}; } catch (e) { return {}; } })(),   // sessions you've opened or closed
     tfold: (function () { try { return JSON.parse(localStorage.getItem("bt-tfold") || "{}") || {}; } catch (e) { return {}; } })(),   // cards you've opened or closed
     copySheet: null    // text to copy by hand when the clipboard isn't allowed
   };
@@ -869,11 +876,13 @@ details.tfold[open] > summary { padding-bottom: 4px; }
       else if (daysOut === CFG.bookAheadDays) chip = '<span class="chip">Opened today</span>';
 
       if (S.tours[date]) chip += '<button type="button" class="chip" data-act="t-goto" data-date="' + date + '" style="border:0">' + esc(S.tours[date].name) + ' ›</button>';
-      return '<article class="session' + (past ? ' past' : '') + '">' +
-        '<div class="session-head"><h2>' + short(d) + '</h2><span class="time">' + hm(s.start) + '–' + hm(s.end) + '</span>' + chip +
-        '<span class="count"><span class="hc" id="headcount-' + date + '">' + headCount(date, booked) + '</span></span></div>' +
-        '<div class="board"><div class="row"><span></span><div class="axis">' + ticks.join("") + '</div><span></span></div>' + rows.join("") + courtLink + '</div>' +
-        renderSignups(date, booked) + '</article>';
+      // Each session folds (tap its heading): played sessions start folded. Your choice is kept on this device.
+      var open = S.sfold[date] != null ? S.sfold[date] : !past;
+      return '<details class="session' + (past ? ' past' : '') + '" data-sfold="' + date + '"' + (open ? ' open' : '') + '>' +
+        '<summary class="session-head"><h2>' + short(d) + '</h2><span class="time">' + hm(s.start) + '–' + hm(s.end) + '</span>' + chip +
+        '<span class="count"><span class="hc" id="headcount-' + date + '">' + headCount(date, booked) + '</span></span></summary>' +
+        '<div class="session-body"><div class="board"><div class="row"><span></span><div class="axis">' + ticks.join("") + '</div><span></span></div>' + rows.join("") + courtLink + '</div>' +
+        renderSignups(date, booked) + '</div></details>';
     }).join("");
     $("tally").textContent = shortSessions ? plural(shortSessions, "session") + " short of courts" : "";
     restoreFocus(keep);
@@ -2685,6 +2694,13 @@ details.tfold[open] > summary { padding-bottom: 4px; }
   // ---------- events ----------
   // Opening or closing a tournament card is remembered (on this device), and then the stage no longer decides.
   document.addEventListener("click", function (e) {
+    var ss = e.target.closest("details.session > summary");
+    if (ss && !e.target.closest("button, a, input")) {
+      var sd = ss.parentNode; S.sfold[sd.dataset.sfold] = !sd.open;
+      var sk = Object.keys(S.sfold).sort(); if (sk.length > 30) sk.slice(0, sk.length - 30).forEach(function (k) { delete S.sfold[k]; });
+      try { localStorage.setItem("bt-sfold", JSON.stringify(S.sfold)); } catch (err) { /* remembered until reload */ }
+      return;
+    }
     var sm = e.target.closest("details.tfold > summary"); if (!sm) return;
     var d = sm.parentNode, t = tour(); if (!t) return;
     S.tfold[foldKey(t, d.dataset.fold)] = !d.open;

@@ -102,6 +102,8 @@ Runs a doubles tournament in a session's time slot, for example a charity mornin
 
 Each card (Players, Teams, Fixtures and results, Leaderboard) folds: tap its heading to show or hide it. A folded card still shows how it stands, such as "round 2 of 3", and anything waiting for you, such as "1 score to check". Which cards are open follows the stage: Players and Teams while you set up, then Teams and Fixtures, then Fixtures and the Leaderboard once the fixtures are drawn. Open or close one yourself and that's remembered on your device for that tournament until the next stage.
 
+On the **Sessions** tab each session folds the same way (tap its heading); played sessions start folded, and the heading still shows the headcount and courts. On the **player page**, the leaderboard ("you're 8th of 15"), the rules and each round fold too: the round being played is open, and each round's heading says where your team is ("You: court 4", your score, or a bye).
+
 **Scoring** (tournament **Settings → Scoring**). Each round is a timed set; when time's called, finish the point. More games wins; level games is a draw. Three ways to score:
 
 | Scoring | A team scores | A bye scores | Ties go to |

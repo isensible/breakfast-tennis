@@ -72,7 +72,11 @@ tr.me td { background: var(--court-soft); }
 .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .busy::before { animation-duration: 3s; } .spin { animation-duration: 2.4s; } }
-details.help > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+details.help > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; }
+details.help > summary h2 { flex: 1 1 auto; }
+details.help > summary h2 .sub { font: 500 .9rem var(--body); margin: 0; }
+details.help > summary .flag { order: 3; flex-basis: 100%; font-size: .85rem; font-weight: 600; color: var(--court); }
+details.help { gap: 0; } details.help[open] { gap: 10px; }
 details.help > summary::-webkit-details-marker { display: none; }
 details.help > summary::after { content: "Show"; color: var(--court); font-weight: 600; font-size: .9rem; }
 details.help[open] > summary::after { content: "Hide"; }
@@ -176,6 +180,15 @@ details.help[open] > summary::after { content: "Hide"; }
   }
   var PLAYER_HELP = "Pick your team (and enter your team code, if the organisers sent one). After each match, one of the two teams taps Score and sends the games each team won. Move your golden egg to another round up to 7 minutes after that round starts. The organisers check every score and egg move before it counts.";
   function textHtml(text) { return text.split(/\n+/).map(function (l) { return l.replace(/^\s*[•*-]\s*/, ""); }).filter(Boolean).map(function (l) { return "<p>" + esc(l) + "</p>"; }).join(""); }
+  // Cards that fold: tap the heading. Until you choose, the leaderboard and the round being played are open.
+  // A folded card still says how it stands, and where you're playing.
+  function foldOpenTag(k, title, sub, flag, def) {
+    var open = folds[k] != null ? folds[k] : def;
+    return '<details class="card help" data-k="' + k + '"' + (open ? " open" : "") + '><summary><h2>' + esc(title) + ' <span class="sub">' + esc(sub) + "</span></h2>" +
+      (flag ? '<span class="flag">' + esc(flag) + "</span>" : "") + "</summary>";
+  }
+  function foldCard(k, title, sub, flag, def, body) { return foldOpenTag(k, title, sub, flag, def) + body + "</details>"; }
+  function ordinal(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   function eggOpen(r) { return now() <= B.deadlines[r - 1]; }
 
   function render() {
@@ -217,22 +230,30 @@ details.help[open] > summary::after { content: "Hide"; }
     html += "</div>";
 
     // Leaderboard
-    var rows = standings();
-    html += '<div class="card"><h2>Leaderboard</h2><table><thead><tr><th class="l">#</th><th class="l">Team</th><th>P</th>' + (scoring() === "Difference" ? "" : "<th>GD</th>") + '<th>' + { Points: "Pts", Games: "Games", Difference: "GD" }[scoring()] + '</th></tr></thead><tbody>' +
+    var rows = standings(), myPos = -1;
+    rows.forEach(function (r, i) { if (r.team === me.team) myPos = i; });
+    var anyPlayed = rows.some(function (r) { return r.p; });
+    html += foldCard("board", "Leaderboard", !anyPlayed ? "no results yet" : myPos >= 0 ? "you’re " + ordinal(myPos + 1) + " of " + rows.length : "leading: " + tname(rows[0].team), "", true, '<table><thead><tr><th class="l">#</th><th class="l">Team</th><th>P</th>' + (scoring() === "Difference" ? "" : "<th>GD</th>") + '<th>' + { Points: "Pts", Games: "Games", Difference: "GD" }[scoring()] + '</th></tr></thead><tbody>' +
       rows.map(function (r, i) {
         var gd = r.gf - r.ga;
         return '<tr' + (r.team === me.team ? ' class="me"' : "") + '><td class="l">' + (i + 1) + '</td><td class="l"><b>' + esc(tname(r.team)) + "</b><small>" + esc(team(r.team).players.join(", ")) + "</small></td><td>" + r.p +
           "</td>" + (scoring() === "Difference" ? "" : "<td>" + (gd > 0 ? "+" : "") + gd + "</td>") + '<td class="pts">' + (scoring() === "Difference" && r.pts > 0 ? "+" : "") + r.pts + "</td></tr>";
-      }).join("") + '</tbody></table><p class="hint">Scores count once the organisers have checked them. Ties go to ' + tieText() + '.</p></div>';
+      }).join("") + '</tbody></table><p class="hint">Scores count once the organisers have checked them. Ties go to ' + tieText() + '.</p>');
 
     // Rules
     html += '<details class="card help" data-k="rules"' + (folds.rules ? " open" : "") + '><summary><h2>Rules</h2></summary><div class="text">' +
       (t.rules ? textHtml(t.rules) : usualRules().map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("")) + "</div></details>";
 
     // Rounds
+    var cur = 0; for (var q = 1; q <= t.rounds; q++) if (!roundDone(q)) { cur = q; break; }
     for (var r = 1; r <= t.rounds; r++) {
       var fx = B.fixtures.filter(function (f) { return f.round === r; }).sort(function (a, b) { return (a.b ? 0 : 1) - (b.b ? 0 : 1) || (a.court || 99) - (b.court || 99); });
-      html += '<div class="card"><h2>Round ' + r + ' <span class="sub">' + hm(B.periods[r - 1].a) + "–" + hm(B.periods[r - 1].b) + "</span></h2>";
+      var mineF = me.team ? fx.filter(function (f) { return f.a === me.team || f.b === me.team; })[0] : null;
+      var left = fx.filter(function (f) { return f.b && !done(f); }).length;
+      var rsub = hm(B.periods[r - 1].a) + "–" + hm(B.periods[r - 1].b) + " · " + (!fx.length ? "not drawn yet" : roundDone(r) ? "finished" : (left === 1 ? "1 match" : left + " matches") + " to play");
+      var rflag = !mineF ? "" : !mineF.b ? "You: bye" : done(mineF) ? "You: " + (mineF.a === me.team ? mineF.ga + "–" + mineF.gb : mineF.gb + "–" + mineF.ga)
+        : "You: " + (mineF.court ? "court " + mineF.court : "court to come");
+      html += foldOpenTag("r" + r, "Round " + r, rsub, rflag, r === cur);
       if (!fx.length) html += '<p class="hint">Drawn when the round before is finished.</p>';
       fx.forEach(function (f) {
         if (!f.b) { html += '<div class="bye">Bye · <b>' + esc(tname(f.a)) + "</b>" + (scoring() === "Difference" ? "" : " · " + (scoring() === "Points" ? plural(t.bye, "point") : roundDone(r) ? plural(byeScore(r), "game") + " (the round’s average)" : "the round’s average games")) + "</div>"; return; }
@@ -245,7 +266,7 @@ details.help[open] > summary::after { content: "Hide"; }
           '<span class="sc">' + (canReport ? '<button type="button" class="btn" data-report="' + esc(f.id) + '">' + (sc || "Score") + "</button>" : sc) + "</span>" +
           side(f.b, "b", done(f) && f.gb > f.ga) + "</div>";
       });
-      html += "</div>";
+      html += "</details>";
     }
     $("app").innerHTML = html;
     $("foot").textContent = "Updated " + new Date(now()).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -260,13 +281,19 @@ details.help[open] > summary::after { content: "Hide"; }
     w.hidden = false;
   }
 
-  function load(quiet) { return call("getBoard", undefined, quiet).then(function (b) { B = b; skew = b.now - Date.now(); $("status").hidden = true; render(); }).catch(function (e) { $("status").textContent = "Couldn’t load: " + err(e); $("status").hidden = false; }); }
+  function load(quiet) { return call("getBoard", undefined, quiet).then(function (b) {
+    if (!B && b.tournament) { try { var fs = JSON.parse(localStorage.getItem("bt-folds") || "null"); if (fs && fs.date === b.tournament.date) folds = fs.folds || {}; } catch (e) {} }
+    B = b; skew = b.now - Date.now(); $("status").hidden = true; render(); }).catch(function (e) { $("status").textContent = "Couldn’t load: " + err(e); $("status").hidden = false; }); }
   function send(fn, arg, ok) {
     busy = true;
     return call(fn, arg).then(function (b) { busy = false; B = b; render(); toast(ok); }).catch(function (e) { busy = false; toast(err(e)); });
   }
 
-  document.addEventListener("toggle", function (e) { if (e.target.dataset && e.target.dataset.k) folds[e.target.dataset.k] = e.target.open; }, true);
+  document.addEventListener("click", function (e) {
+    var sm = e.target.closest("details.help > summary"); if (!sm || !B || !B.tournament) return;
+    folds[sm.parentNode.dataset.k] = !sm.parentNode.open;
+    try { localStorage.setItem("bt-folds", JSON.stringify({ date: B.tournament.date, folds: folds })); } catch (err) {}
+  });
   document.addEventListener("change", function (e) {
     if (e.target.id === "pick") { me.team = Number(e.target.value) || 0; remember(); render(); }
   });
