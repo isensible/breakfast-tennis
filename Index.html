@@ -642,6 +642,7 @@ details.tfold[open] > summary { padding-bottom: 4px; }
     S.ratings = {}; (tdata.ratings || []).forEach(function (r) { S.ratings[r.name.toLowerCase()] = r; });
     S.tours = {}; (tdata.tournaments || []).forEach(function (t) { S.tours[t.date] = t; });
     S.playerUrl = tdata.playerUrl || "";
+    S.tSheet = { url: tdata.tournamentSheet || "", name: tdata.tournamentSheetName || "", error: tdata.error || "" };
     if (S.tdraft && !S.tours[S.tdraft.date]) S.tdraft = null;
     S.signups = {}; (data.signups || []).forEach(function (x) { S.signups[x.date] = { poll: x.poll || [], names: x.names || [], votes: x.votes || 0, manual: x.manual || 0 }; });
     var first = !S.loaded;
@@ -2346,6 +2347,8 @@ details.tfold[open] > summary { padding-bottom: 4px; }
   function renderTournament() {
     var el = $("view-tournament"); if (!el) return;
     if (!S.loaded) { el.innerHTML = '<div class="panel"><p class="empty">Loading…</p></div>'; return; }
+    // The tournament sheet can't be used (a Settings value that isn't a link, or no access): say so first.
+    if (S.tSheet && S.tSheet.error) { el.innerHTML = '<div class="panel"><h2>Tournament sheet</h2><p class="warnline">' + esc(S.tSheet.error) + '</p><p class="hint">Fix the Tournament sheet row in the Settings tab, then reload.</p></div>'; return; }
     S.tdate = pickTourDate();
     var t = tour(), ds = tDates();
     var picker = ds.length > 1 ? '<div class="picker" role="radiogroup" aria-label="Tournament">' + ds.map(function (d) {
@@ -2362,6 +2365,8 @@ details.tfold[open] > summary { padding-bottom: 4px; }
       (t.eggs ? ' · golden eggs' : '') + ' · ' + (t.entry === "Open" ? 'open score entry' : 'team codes') + '</p></div>' +
       '<div class="actions">' + (S.playerUrl ? '<button type="button" class="btn" data-act="t-copylink">Copy player link</button>' : '') +
       '<button type="button" class="btn" data-act="t-settings">Settings</button><button type="button" class="btn" data-act="t-new">New</button></div></div>' + picker +
+      '<p class="hint">Saved in ' + (S.tSheet && S.tSheet.url ? '<a href="' + esc(S.tSheet.url) + '" target="_blank" rel="noopener">' + esc(S.tSheet.name || "the tournament sheet") + '</a>' : 'this spreadsheet (no Tournament sheet in Settings)') +
+        (S.playerUrl ? '. The player page must be attached to the same spreadsheet.' : '.') + '</p>' +
       (S.playerUrl ? '' : '<p class="hint">No player page yet: players’ own score entry needs a separate tournament sheet (see the README), with its link in the Settings tab’s “Player page” row.</p>') +
       '<details class="att"><summary><span class="att-title">Rules</span></summary><div class="att-body"><ul class="rules">' +
       rulesLines(t).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join("") + '</ul>' +
