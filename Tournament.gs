@@ -66,8 +66,15 @@ const CODE_CHARS = 'ACDEFHJKMNPRTUVWXY34679';   // no look-alikes (0/O, 1/I/L, 2
 
 // ---------- reading (for getData) ----------
 
-/** Everything the page needs: { ratings: [...], tournaments: [...] }, tournaments from `since` on. */
+/**
+ * Everything the page needs: { ratings: [...], tournaments: [...] }, tournaments from `since` on. A problem with
+ * the tournament sheet (a Settings value that isn't a link, no access) comes back as .error, so bookings still load.
+ */
 function readTournamentData_(since) {
+  try { return readTournamentData0_(since); }
+  catch (e) { return { ratings: readRatings_(), tournaments: [], error: e.message, playerUrl: '', tournamentSheet: '', tournamentSheetName: '' }; }
+}
+function readTournamentData0_(since) {
   const teams = readTeams_(), fixtures = readFixtures_();
   return {
     ratings: readRatings_(),
@@ -99,15 +106,28 @@ function tss_() {
   try { return (tss_cache_ = SpreadsheetApp.openById(id)); }
   catch (e) { throw new Error('Can’t open the tournament sheet in Settings. Ask its owner to share it with you as an Editor. (' + e.message + ')'); }
 }
-/** A Settings tab value by the start of its label, or ''. */
+/**
+ * A Settings tab value by the start of its label, or ''. A pasted link that Sheets has turned into a chip or
+ * a link shows the file's name, not its address, so the cell's link (or a HYPERLINK formula's) comes first.
+ */
 function tSetting_(label) {
-  const rows = settingsSheet_().getDataRange().getDisplayValues();
-  const row = rows.filter(r => String(r[0]).trim().toLowerCase().indexOf(label) === 0)[0];
-  return row ? String(row[1]).trim() : '';
+  const sh = settingsSheet_(), rows = sh.getDataRange().getDisplayValues();
+  const i = rows.findIndex(r => String(r[0]).trim().toLowerCase().indexOf(label) === 0);
+  if (i < 0) return '';
+  const cell = sh.getRange(i + 1, 2);
+  try {
+    const rt = cell.getRichTextValue();
+    const link = rt && (rt.getLinkUrl() || (rt.getRuns() || []).map(x => x.getLinkUrl()).filter(Boolean)[0]);
+    if (link) return String(link).trim();
+  } catch (e) { /* no rich text: use the text */ }
+  const f = String(cell.getFormula() || '').match(/HYPERLINK\(\s*"([^"]+)"/i);
+  return f ? f[1] : String(rows[i][1]).trim();
 }
 function tSheetId_() {
   const v = tSetting_('tournament sheet');
   const m = v.match(/\/d\/([\w-]{20,})/) || v.match(/^([\w-]{20,})$/);
+  // Something's there but it isn't a link: say so, rather than quietly using this spreadsheet.
+  if (!m && v) throw new Error('The Tournament sheet in Settings (“' + v + '”) isn’t a link to a spreadsheet. Paste the tournament sheet’s address from the browser.');
   return m ? m[1] : '';
 }
 function tSheetUrl_() { return tSheetId_() ? 'https://docs.google.com/spreadsheets/d/' + tSheetId_() + '/edit' : ''; }

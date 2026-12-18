@@ -642,7 +642,7 @@ details.tfold[open] > summary { padding-bottom: 4px; }
     S.ratings = {}; (tdata.ratings || []).forEach(function (r) { S.ratings[r.name.toLowerCase()] = r; });
     S.tours = {}; (tdata.tournaments || []).forEach(function (t) { S.tours[t.date] = t; });
     S.playerUrl = tdata.playerUrl || "";
-    S.tSheet = { url: tdata.tournamentSheet || "", name: tdata.tournamentSheetName || "" };
+    S.tSheet = { url: tdata.tournamentSheet || "", name: tdata.tournamentSheetName || "", error: tdata.error || "" };
     if (S.tdraft && !S.tours[S.tdraft.date]) S.tdraft = null;
     S.signups = {}; (data.signups || []).forEach(function (x) { S.signups[x.date] = { poll: x.poll || [], names: x.names || [], votes: x.votes || 0, manual: x.manual || 0 }; });
     var first = !S.loaded;
@@ -2347,6 +2347,8 @@ details.tfold[open] > summary { padding-bottom: 4px; }
   function renderTournament() {
     var el = $("view-tournament"); if (!el) return;
     if (!S.loaded) { el.innerHTML = '<div class="panel"><p class="empty">Loading…</p></div>'; return; }
+    // The tournament sheet can't be used (a Settings value that isn't a link, or no access): say so first.
+    if (S.tSheet && S.tSheet.error) { el.innerHTML = '<div class="panel"><h2>Tournament sheet</h2><p class="warnline">' + esc(S.tSheet.error) + '</p><p class="hint">Fix the Tournament sheet row in the Settings tab, then reload.</p></div>'; return; }
     S.tdate = pickTourDate();
     var t = tour(), ds = tDates();
     var picker = ds.length > 1 ? '<div class="picker" role="radiogroup" aria-label="Tournament">' + ds.map(function (d) {
