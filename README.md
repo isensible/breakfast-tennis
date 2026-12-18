@@ -93,10 +93,12 @@ Runs a doubles tournament in a session's time slot, for example a charity mornin
      - the rest are paired with each other by the usual rules (mixed where possible, strongest with weakest), taking over the names of the teams they came from;
      - if there's already a team of 3, or no team of two bookers, the one left over is shown under **Not in a team** to place by hand.
      A message says what happened. Check it, change anything you like, then **Save teams**.
+   - **Type in teams** (for teams made outside the app): one team a line, such as `Kippers: Ann, Bob`, `Team 3: Ann & Bob` or just `Ann, Bob` (players split on commas, &, /, + or "and"; aliases work). It starts with the current teams to edit, and checks as you type: every team needs two players (one may have three), and nobody can be in two teams. Anyone not signed up is added to the session's sign-ups; anyone signed up but not in a team sits out; the number of teams follows the list. Teams keep their numbers and names in order (or the number you give with "Team 3"), so results stay with them. **Use these teams** makes the draft: check it, then **Save teams**.
    - When teams come or go, the rounds not yet played need redrawing: the Fixtures card says so and **Redraw** draws them again for the current teams, with no rematches. Results already in are kept; a team that no longer exists drops off the leaderboard.
 4. **Fixtures and results.** **Draw fixtures** makes one round per period (3 by default, so 07:00–07:30, 07:30–08:00, 08:00–08:30 on Sundays, unless you change the times: see **Times** below). Matches go on the courts booked for the whole of that round, lowest number first, and the card warns when a round is short of courts. With an odd number of teams one team has a bye each round, a different team each time.
    - **Fixed draw** (default): all rounds drawn at the start, no rematches, so fixtures can be posted beforehand. **Redraw** until a result is in.
    - **Swiss draw** (in Settings): round 1 is drawn at the start; each later round is drawn from the leaderboard once the round before is finished (**Draw round 2**), leaders against leaders, no rematches, the bye to the lowest team that hasn't had one.
+   - **Setting the draw yourself** (for a draw made outside the app): **Enter them yourself** instead of **Draw fixtures**, or **Edit** (**Enter by hand** for an empty round) beside any round without results. Each row is a court and two teams; pick **Bye** as the second team for a team without a match, **Add a row** for more, × to remove one. It won't save a team in two matches, a team playing itself, or a court used twice; it points out rematches, teams not playing that round, matches without a court and courts not booked for that round, but saves them. **Save round N** saves that round only. A round with a result in can't be edited: clear its results first. With a fixed draw, an empty round also has **Draw round N** to let the app draw it (no rematches).
    - Tap a match to enter the games each team won (− / + or type), or move it to another court. **Clear result** undoes it. A team's golden egg round is set under the team.
 5. **Leaderboard.** Ranked by the tournament's scoring (see below), with ties broken as it says. Updates as results go in; when every round is in it becomes the **Final leaderboard**, with 🏆 for the winners and 🥄 for last place.
 
@@ -245,6 +247,10 @@ To release:
    - The app tells anyone who opens it from an older Eggstension to update.
    - Eggstension's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
 3. Commit both to GitHub, so the repo matches what's deployed.
+
+### Upgrading to 1.11.0 (teams and draws made outside the app)
+
+Copy in the new `Index.html` and `Code.gs` and deploy a new version. No sheet changes. Adds **Type in teams** and fixtures set by hand (see Tournament).
 
 ### Upgrading to 1.10.0 (scoring, rules, times, names)
 
