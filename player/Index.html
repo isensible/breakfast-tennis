@@ -25,6 +25,7 @@ h1 { display: flex; align-items: center; }
 h1 span { color: var(--court); margin-left: .25em; }
 h1 .logo { width: 1.25em; height: 1.25em; margin-right: .3em; flex: none; }
 h2 { font: 700 1.35rem/1.1 var(--display); margin: 0; }
+h2 > .sub { font: 500 .9rem var(--body); }
 h3 { font: 700 1.1rem/1.1 var(--display); margin: 0; }
 .sub { color: var(--muted); margin: 4px 0 0; font-size: .92rem; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
@@ -72,10 +73,28 @@ tr.me td { background: var(--court-soft); }
 .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .busy::before { animation-duration: 3s; } .spin { animation-duration: 2.4s; } }
-details.help > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+details.help > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; }
+details.help > summary h2 { flex: 1 1 auto; }
+details.help > summary h2 .sub { font: 500 .9rem var(--body); margin: 0; }
+details.help > summary .flag { order: 3; flex-basis: 100%; font-size: .85rem; font-weight: 600; color: var(--court); }
+details.help { gap: 0; } details.help[open] { gap: 10px; }
 details.help > summary::-webkit-details-marker { display: none; }
 details.help > summary::after { content: "Show"; color: var(--court); font-weight: 600; font-size: .9rem; }
 details.help[open] > summary::after { content: "Hide"; }
+.tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.tabs button { flex: 1; border: 0; background: none; padding: 9px 6px; border-radius: 7px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--court); color: var(--court-ink); }
+.mym { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+.mym.next { background: var(--court-soft); border-radius: 8px; padding: 10px; border-top-color: transparent; }
+.mym-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.mym-top .sub { margin: 0; }
+.mym p { margin: 0; }
+.mym .big { font-size: 1.35rem; }
+.result { font: 700 1.2rem var(--display); color: var(--court); }
+.result.lost { color: var(--ink); }
+.tag { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--court); color: var(--court-ink); }
+.tag.egg-tag { background: var(--ball); color: var(--ball-ink); }
+#app { display: grid; gap: 14px; }
 .text p { margin: 0 0 8px; } .text p:last-child { margin: 0; }
 </style>
 </head>
@@ -176,7 +195,33 @@ details.help[open] > summary::after { content: "Hide"; }
   }
   var PLAYER_HELP = "Pick your team (and enter your team code, if the organisers sent one). After each match, one of the two teams taps Score and sends the games each team won. Move your golden egg to another round up to 7 minutes after that round starts. The organisers check every score and egg move before it counts.";
   function textHtml(text) { return text.split(/\n+/).map(function (l) { return l.replace(/^\s*[•*-]\s*/, ""); }).filter(Boolean).map(function (l) { return "<p>" + esc(l) + "</p>"; }).join(""); }
+  // Cards that fold: tap the heading. Until you choose, the leaderboard and the round being played are open.
+  // A folded card still says how it stands, and where you're playing.
+  function foldOpenTag(k, title, sub, flag, def) {
+    var open = folds[k] != null ? folds[k] : def;
+    return '<details class="card help" data-k="' + k + '"' + (open ? " open" : "") + '><summary><h2>' + esc(title) + ' <span class="sub">' + esc(sub) + "</span></h2>" +
+      (flag ? '<span class="flag">' + esc(flag) + "</span>" : "") + "</summary>";
+  }
+  function ordinal(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   function eggOpen(r) { return now() <= B.deadlines[r - 1]; }
+
+  // Three tabs: Your team (your matches, with score entry, and your golden egg), Fixtures (every match,
+  // to read) and Leaderboard (to read). The tab is remembered on the phone.
+  var view = "team";
+  try { view = localStorage.getItem("bt-view") || "team"; } catch (e) {}
+  function setView(v) { view = v; try { localStorage.setItem("bt-view", v); } catch (e) {} render(); window.scrollTo(0, 0); }
+  function tabs(t) {
+    return '<nav class="tabs" role="tablist">' + [["team", "Your team"], ["fixtures", "Fixtures"], ["board", "Leaderboard"]].map(function (x) {
+      return '<button type="button" role="tab" data-view="' + x[0] + '" aria-selected="' + (view === x[0]) + '">' + x[1] + "</button>";
+    }).join("") + "</nav>";
+  }
+  function sideHtml(no, r, cls, won) {
+    return '<span class="s ' + cls + (won ? " won" : "") + '">' + esc(tname(no)) + (egg(no, r) ? " 🥚" : "") + "<small>" + esc(names(no, r)) + "</small></span>";
+  }
+  function byeText(r) {
+    var t = B.tournament;
+    return scoring() === "Difference" ? "" : scoring() === "Points" ? plural(t.bye, "point") : roundDone(r) ? plural(byeScore(r), "game") + " (the round’s average)" : "the round’s average games";
+  }
 
   function render() {
     if (!B) return;
@@ -184,71 +229,105 @@ details.help[open] > summary::after { content: "Hide"; }
     var t = B.tournament, d = new Date(t.date + "T12:00:00");
     $("title").textContent = t.name + " · " + d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " + t.start + "–" + t.finish;
     if (me.team && !team(me.team)) me.team = 0;
+    var html = tabs(t);
+    html += view === "fixtures" ? renderFixtures(t) : view === "board" ? renderBoard(t) : renderTeam(t);
+    $("app").innerHTML = html;
+    $("foot").textContent = "Updated " + new Date(now()).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // ---- Your team: pick it, then your match each round (court, time, opponent, score) and your golden egg.
+  function renderTeam(t) {
     var mine = me.team ? team(me.team) : null, html = "";
-
-    // How to use the page (the organisers' own words, or the usual), folded away once a team is picked.
     html += '<details class="card help" data-k="help"' + (folds.help != null ? (folds.help ? " open" : "") : mine ? "" : " open") + '><summary><h2>How this page works</h2></summary><div class="text">' + textHtml(t.instructions || PLAYER_HELP) + "</div></details>";
-
-    // Who are you
     html += '<div class="card"><h2>Your team</h2><div class="row"><select id="pick" aria-label="Your team"><option value="0">Pick your team</option>' +
       B.teams.slice().sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); }).map(function (x) {
         return '<option value="' + x.team + '"' + (x.team === me.team ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.players.join(", ")) + "</option>";
       }).join("") + "</select>" +
       (t.entry === "Codes" ? '<input id="code" class="code" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Team code" value="' + esc(me.code) + '">' : "") + "</div>" +
-      (t.entry === "Codes" ? '<p class="hint">Your team code (from the organisers) lets you report your scores and move your golden egg.</p>' : "");
-    if (mine) {
-      var next = B.fixtures.filter(function (f) { return (f.a === mine.team || f.b === mine.team) && !done(f) && f.b; }).sort(function (a, b) { return a.round - b.round; })[0];
-      if (next) {
-        var opp = next.a === mine.team ? next.b : next.a;
-        html += '<div><p class="hint">Next: round ' + next.round + " · " + hm(B.periods[next.round - 1].a) + "</p>" +
-          '<p class="big">' + (next.court ? "Court " + next.court : "Court to be confirmed") + " v " + esc(tname(opp)) + "</p>" +
-          '<p class="hint">' + esc(names(opp, next.round)) + "</p></div>";
+      (t.entry === "Codes" ? '<p class="hint">Your team code (from the organisers) lets you send your scores and move your golden egg.</p>' : "") + "</div>";
+    if (!mine) return html + '<p class="hint">Pick your team to see your matches.</p>';
+
+    // Your matches, one per round.
+    var next = 0;
+    for (var q = 1; q <= t.rounds && !next; q++) {
+      var nf = B.fixtures.filter(function (f) { return f.round === q && (f.a === mine.team || f.b === mine.team); })[0];
+      if (!nf || (nf.b && !done(nf)) || (!nf.b && !roundDone(q))) next = q;
+    }
+    html += '<div class="card"><h2>Your matches</h2>';
+    for (var r = 1; r <= t.rounds; r++) {
+      var p = B.periods[r - 1], f = B.fixtures.filter(function (x) { return x.round === r && (x.a === mine.team || x.b === mine.team); })[0];
+      html += '<div class="mym' + (r === next ? " next" : "") + '"><div class="mym-top"><h3>Round ' + r + '</h3><span class="sub">' + hm(p.a) + "–" + hm(p.b) + "</span>" +
+        (r === next ? '<span class="tag">Next</span>' : "") + (egg(mine.team, r) ? '<span class="tag egg-tag">🥚 Golden egg</span>' : "") + "</div>";
+      if (!f) {
+        html += '<p class="hint">' + (B.fixtures.some(function (x) { return x.round === r; }) ? "Not playing this round." : "Drawn when the round before is finished.") + "</p></div>";
+        continue;
       }
-      if (t.eggs) {
-        html += '<div><h3>Golden egg 🥚</h3><p class="hint">Doubles your ' + (scoring() === "Points" ? "points" : scoring() === "Games" ? "games" : "game difference") + ' for one round. It’s on round ' + mine.egg + (mine.egg === t.rounds ? " (the last) unless you move it" : "") +
-          ". Move it until " + B.graceMin + " minutes after a round starts.</p>" +
-          (mine.eggReq ? '<p class="warn">Moving to round ' + mine.eggReq + ": waiting for the organisers to check.</p>" : "") +
-          '<div class="row">' + B.periods.map(function (p, i) {
-            var r = i + 1, cur = (mine.eggReq || mine.egg) === r, locked = !eggOpen(r) || !eggOpen(mine.eggReq || mine.egg);
-            return '<button type="button" class="btn' + (cur ? " on" : "") + '" data-egg="' + r + '"' + (cur || locked ? " disabled" : "") + ">Round " + r + " · " + hm(p.a) + "</button>";
-          }).join("") + "</div></div>";
+      if (!f.b) { html += '<p class="big">Bye</p><p class="hint">' + esc(byeText(r) ? "Scores " + byeText(r) + "." : "No match this round.") + "</p></div>"; continue; }
+      var opp = f.a === mine.team ? f.b : f.a, us = f.a === mine.team;
+      html += '<p class="big">' + (f.court ? "Court " + f.court : "Court to come") + " · v " + esc(tname(opp)) + (egg(opp, r) ? " 🥚" : "") + "</p>" +
+        '<p class="hint">' + esc(names(opp, r)) + "</p>" +
+        (mine.players.length === 3 ? '<p class="hint">You: ' + esc(names(mine.team, r)) + "</p>" : "");
+      if (done(f)) {
+        var a = us ? f.ga : f.gb, b = us ? f.gb : f.ga;
+        html += '<p class="result' + (a < b ? " lost" : "") + '">' + (a > b ? "Won " : a < b ? "Lost " : "Drew ") + a + "–" + b + "</p>";
+      } else if (f.ra != null) {
+        var ra = us ? f.ra : f.rb, rb = us ? f.rb : f.ra;
+        html += '<div class="row"><span class="warn">' + ra + "–" + rb + " sent: the organisers are checking it</span>" +
+          '<button type="button" class="btn" data-report="' + esc(f.id) + '">Change</button></div>';
+      } else {
+        html += '<div><button type="button" class="btn primary" data-report="' + esc(f.id) + '">Enter score</button></div>';
       }
+      html += "</div>";
     }
     html += "</div>";
 
-    // Leaderboard
-    var rows = standings();
-    html += '<div class="card"><h2>Leaderboard</h2><table><thead><tr><th class="l">#</th><th class="l">Team</th><th>P</th>' + (scoring() === "Difference" ? "" : "<th>GD</th>") + '<th>' + { Points: "Pts", Games: "Games", Difference: "GD" }[scoring()] + '</th></tr></thead><tbody>' +
+    if (t.eggs) {
+      html += '<div class="card"><h2>Golden egg 🥚</h2><p class="hint">Doubles your ' + (scoring() === "Points" ? "points" : scoring() === "Games" ? "games" : "game difference") + ' for one round. It’s on round ' + mine.egg + (mine.egg === t.rounds ? " (the last) unless you move it" : "") +
+        ". Move it until " + B.graceMin + " minutes after a round starts.</p>" +
+        (mine.eggReq ? '<p class="warn">Moving to round ' + mine.eggReq + ": waiting for the organisers to check.</p>" : "") +
+        '<div class="row">' + B.periods.map(function (p, i) {
+          var r = i + 1, cur = (mine.eggReq || mine.egg) === r, locked = !eggOpen(r) || !eggOpen(mine.eggReq || mine.egg);
+          return '<button type="button" class="btn' + (cur ? " on" : "") + '" data-egg="' + r + '"' + (cur || locked ? " disabled" : "") + ">Round " + r + " · " + hm(p.a) + "</button>";
+        }).join("") + "</div></div>";
+    }
+    html += '<details class="card help" data-k="rules"' + (folds.rules ? " open" : "") + '><summary><h2>Rules</h2></summary><div class="text">' +
+      (t.rules ? textHtml(t.rules) : usualRules().map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("")) + "</div></details>";
+    return html;
+  }
+
+  // ---- Fixtures: every round, to read. Your matches are highlighted.
+  function renderFixtures(t) {
+    var html = "", cur = 0;
+    for (var q = 1; q <= t.rounds; q++) if (!roundDone(q)) { cur = q; break; }
+    for (var r = 1; r <= t.rounds; r++) {
+      var fx = B.fixtures.filter(function (f) { return f.round === r; }).sort(function (a, b) { return (a.b ? 0 : 1) - (b.b ? 0 : 1) || (a.court || 99) - (b.court || 99); });
+      var left = fx.filter(function (f) { return f.b && !done(f); }).length;
+      var rsub = hm(B.periods[r - 1].a) + "–" + hm(B.periods[r - 1].b) + " · " + (!fx.length ? "not drawn yet" : roundDone(r) ? "finished" : (left === 1 ? "1 match" : left + " matches") + " to play");
+      html += foldOpenTag("r" + r, "Round " + r, rsub, "", r === cur || (!cur && r === t.rounds));
+      if (!fx.length) html += '<p class="hint">Drawn when the round before is finished.</p>';
+      fx.forEach(function (f) {
+        if (!f.b) { var bt = byeText(r); html += '<div class="bye">Bye · <b>' + esc(tname(f.a)) + "</b>" + (bt ? " · " + esc(bt) : "") + "</div>"; return; }
+        var isMe = me.team && (f.a === me.team || f.b === me.team);
+        var sc = done(f) ? f.ga + "–" + f.gb : f.ra != null ? f.ra + "–" + f.rb + "<small>being checked</small>" : "";
+        html += '<div class="match' + (isMe ? " me" : "") + '"><span class="ct">' + (f.court ? "Ct " + f.court : "Ct ?") + "</span>" + sideHtml(f.a, r, "a", done(f) && f.ga > f.gb) +
+          '<span class="sc">' + sc + "</span>" + sideHtml(f.b, r, "b", done(f) && f.gb > f.ga) + "</div>";
+      });
+      html += "</details>";
+    }
+    return html + '<p class="hint">Scores count once the organisers have checked them. Send yours from <b>Your team</b>.</p>';
+  }
+
+  // ---- Leaderboard, to read.
+  function renderBoard(t) {
+    var rows = standings(), pos = -1;
+    rows.forEach(function (r, i) { if (r.team === me.team) pos = i; });
+    var sub = !rows.some(function (r) { return r.p; }) ? "no results yet" : pos >= 0 ? "you’re " + ordinal(pos + 1) + " of " + rows.length : "";
+    return '<div class="card"><h2>Leaderboard' + (sub ? ' <span class="sub">' + esc(sub) + "</span>" : "") + '</h2><table><thead><tr><th class="l">#</th><th class="l">Team</th><th>P</th>' + (scoring() === "Difference" ? "" : "<th>GD</th>") + '<th>' + { Points: "Pts", Games: "Games", Difference: "GD" }[scoring()] + '</th></tr></thead><tbody>' +
       rows.map(function (r, i) {
         var gd = r.gf - r.ga;
         return '<tr' + (r.team === me.team ? ' class="me"' : "") + '><td class="l">' + (i + 1) + '</td><td class="l"><b>' + esc(tname(r.team)) + "</b><small>" + esc(team(r.team).players.join(", ")) + "</small></td><td>" + r.p +
           "</td>" + (scoring() === "Difference" ? "" : "<td>" + (gd > 0 ? "+" : "") + gd + "</td>") + '<td class="pts">' + (scoring() === "Difference" && r.pts > 0 ? "+" : "") + r.pts + "</td></tr>";
       }).join("") + '</tbody></table><p class="hint">Scores count once the organisers have checked them. Ties go to ' + tieText() + '.</p></div>';
-
-    // Rules
-    html += '<details class="card help" data-k="rules"' + (folds.rules ? " open" : "") + '><summary><h2>Rules</h2></summary><div class="text">' +
-      (t.rules ? textHtml(t.rules) : usualRules().map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("")) + "</div></details>";
-
-    // Rounds
-    for (var r = 1; r <= t.rounds; r++) {
-      var fx = B.fixtures.filter(function (f) { return f.round === r; }).sort(function (a, b) { return (a.b ? 0 : 1) - (b.b ? 0 : 1) || (a.court || 99) - (b.court || 99); });
-      html += '<div class="card"><h2>Round ' + r + ' <span class="sub">' + hm(B.periods[r - 1].a) + "–" + hm(B.periods[r - 1].b) + "</span></h2>";
-      if (!fx.length) html += '<p class="hint">Drawn when the round before is finished.</p>';
-      fx.forEach(function (f) {
-        if (!f.b) { html += '<div class="bye">Bye · <b>' + esc(tname(f.a)) + "</b>" + (scoring() === "Difference" ? "" : " · " + (scoring() === "Points" ? plural(t.bye, "point") : roundDone(r) ? plural(byeScore(r), "game") + " (the round’s average)" : "the round’s average games")) + "</div>"; return; }
-        var isMe = me.team && (f.a === me.team || f.b === me.team), side = function (no, cls, won) {
-          return '<span class="s ' + cls + (won ? " won" : "") + '">' + esc(tname(no)) + (egg(no, r) ? " 🥚" : "") + "<small>" + esc(names(no, r)) + "</small></span>";
-        };
-        var sc = done(f) ? f.ga + "–" + f.gb : f.ra != null ? f.ra + "–" + f.rb + "<small>being checked</small>" : "";
-        var canReport = !done(f) && (t.entry === "Open" || isMe);
-        html += '<div class="match' + (isMe ? " me" : "") + '"><span class="ct">' + (f.court ? "Ct " + f.court : "Ct ?") + "</span>" + side(f.a, "a", done(f) && f.ga > f.gb) +
-          '<span class="sc">' + (canReport ? '<button type="button" class="btn" data-report="' + esc(f.id) + '">' + (sc || "Score") + "</button>" : sc) + "</span>" +
-          side(f.b, "b", done(f) && f.gb > f.ga) + "</div>";
-      });
-      html += "</div>";
-    }
-    $("app").innerHTML = html;
-    $("foot").textContent = "Updated " + new Date(now()).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   }
 
   function renderSheet() {
@@ -260,13 +339,19 @@ details.help[open] > summary::after { content: "Hide"; }
     w.hidden = false;
   }
 
-  function load(quiet) { return call("getBoard", undefined, quiet).then(function (b) { B = b; skew = b.now - Date.now(); $("status").hidden = true; render(); }).catch(function (e) { $("status").textContent = "Couldn’t load: " + err(e); $("status").hidden = false; }); }
+  function load(quiet) { return call("getBoard", undefined, quiet).then(function (b) {
+    if (!B && b.tournament) { try { var fs = JSON.parse(localStorage.getItem("bt-folds") || "null"); if (fs && fs.date === b.tournament.date) folds = fs.folds || {}; } catch (e) {} }
+    B = b; skew = b.now - Date.now(); $("status").hidden = true; render(); }).catch(function (e) { $("status").textContent = "Couldn’t load: " + err(e); $("status").hidden = false; }); }
   function send(fn, arg, ok) {
     busy = true;
     return call(fn, arg).then(function (b) { busy = false; B = b; render(); toast(ok); }).catch(function (e) { busy = false; toast(err(e)); });
   }
 
-  document.addEventListener("toggle", function (e) { if (e.target.dataset && e.target.dataset.k) folds[e.target.dataset.k] = e.target.open; }, true);
+  document.addEventListener("click", function (e) {
+    var sm = e.target.closest("details.help > summary"); if (!sm || !B || !B.tournament) return;
+    folds[sm.parentNode.dataset.k] = !sm.parentNode.open;
+    try { localStorage.setItem("bt-folds", JSON.stringify({ date: B.tournament.date, folds: folds })); } catch (err) {}
+  });
   document.addEventListener("change", function (e) {
     if (e.target.id === "pick") { me.team = Number(e.target.value) || 0; remember(); render(); }
   });
@@ -276,6 +361,7 @@ details.help[open] > summary::after { content: "Hide"; }
   });
   document.addEventListener("click", function (e) {
     var c = e.target.closest("[data-close]"); if (c && (e.target === c || c.tagName === "BUTTON")) { report = null; renderSheet(); return; }
+    var tb = e.target.closest("[data-view]"); if (tb) { setView(tb.dataset.view); return; }
     var rp = e.target.closest("[data-report]");
     if (rp) {
       if (B.tournament.entry === "Codes" && !me.code) { toast("Enter your team code first."); return; }
