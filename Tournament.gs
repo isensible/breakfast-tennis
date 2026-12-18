@@ -72,6 +72,7 @@ function readTournamentData_(since) {
   return {
     ratings: readRatings_(),
     tournamentSheet: tSheetUrl_(),
+    tournamentSheetName: (function () { try { return tss_().getName(); } catch (e) { return ''; } })(),
     playerUrl: tSetting_('player page'),
     tournaments: readTournaments_().filter(t => t.date >= since).map(t => {
       const ts = teams.filter(x => x.date === t.date);

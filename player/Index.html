@@ -225,7 +225,7 @@ details.help[open] > summary::after { content: "Hide"; }
 
   function render() {
     if (!B) return;
-    if (B.none) { $("title").textContent = "No tournament is on."; $("app").innerHTML = ""; return; }
+    if (B.none) { $("title").textContent = "No tournament is on."; $("app").innerHTML = B.why ? '<div class="card"><p class="hint">' + esc(B.why) + "</p></div>" : ""; return; }
     var t = B.tournament, d = new Date(t.date + "T12:00:00");
     $("title").textContent = t.name + " · " + d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " + t.start + "–" + t.finish;
     if (me.team && !team(me.team)) me.team = 0;

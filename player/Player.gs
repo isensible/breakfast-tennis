@@ -101,7 +101,7 @@ function pFixtures_(t) {
 /** Everything the page shows. Never includes team codes. */
 function getBoard() {
   const t = pTournament_();
-  if (!t) return { none: true, now: Date.now() };
+  if (!t) return { none: true, now: Date.now(), why: pWhyNone_() };
   const teams = pTeams_(t);
   return {
     now: Date.now(), graceMin: P_EGG_GRACE_MIN, tournament: t, periods: pPeriods_(t),
@@ -109,6 +109,18 @@ function getBoard() {
     teams: teams.map(x => ({ team: x.team, name: x.name, players: x.players, egg: x.egg, eggReq: x.eggReq })),
     fixtures: pFixtures_(t).map(f => ({ id: f.id, round: f.round, court: f.court, a: f.a, b: f.b, ga: f.ga, gb: f.gb, ra: f.ra, rb: f.rb })),
   };
+}
+
+/** Why there's no tournament to show, so it can be put right: which spreadsheet this page reads, and what's in it. */
+function pWhyNone_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) return 'This page isn’t attached to a spreadsheet. Its Apps Script project must be opened from the tournament sheet (Extensions → Apps Script).';
+  const where = 'This page reads the spreadsheet “' + ss.getName() + '”';
+  const sh = ss.getSheetByName('Tournaments');
+  if (!sh) return where + ', which has no Tournaments tab. Is that the sheet in the admin app’s Settings (Tournament sheet)? If so, start the tournament in the admin app again.';
+  if (sh.getLastRow() < 2) return where + '. Its Tournaments tab is empty: start the tournament in the admin app.';
+  const first = sh.getRange(2, 1).getDisplayValue();
+  return where + '. Its Tournaments tab has ' + (sh.getLastRow() - 1) + ' row(s), but no date this page can read (the first is “' + first + '”; it should look like 2026-12-20).';
 }
 
 function pCheck_(t, team, code) {
