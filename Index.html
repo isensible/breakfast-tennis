@@ -2013,6 +2013,7 @@ details.tfold[open] > summary { padding-bottom: 4px; }
   // The admins' own rules (tournament Settings), one line each, or the usual ones made from the settings.
   function rulesLines(t) { return t.rules ? t.rules.split(/\n+/).map(function (l) { return l.replace(/^\s*[•*-]\s*/, ""); }).filter(Boolean) : rulesText(t); }
   // Shown on the player page when the admins haven't written their own (keep in step with player/Index.html).
+  var PLAYER_HELP_AUTO = "Pick your team (and enter your team code, if the organisers sent one). After each match, one of the two teams taps Enter score and sends the games each team won: it counts straight away. If it’s wrong, the team that sent it can change it; the other team can send the right score for the organisers to check. Move your golden egg to another round up to 7 minutes after that round starts.";
   var PLAYER_HELP = "Pick your team (and enter your team code, if the organisers sent one). After each match, one of the two teams taps Score and sends the games each team won. Move your golden egg to another round up to 7 minutes after that round starts. The organisers check every score and egg move before it counts.";
   function rulesText(t) {
     var ps = tPeriods(t.date);
@@ -2023,7 +2024,7 @@ details.tfold[open] > summary { padding-bottom: 4px; }
     ];
     if (t.eggs) lines.push("Golden egg 🥚: each team has one, and it doubles your " + eggRule(t) + "." +
       " It's on round " + tRounds() + " unless you move it" + (S.playerUrl ? " on the player page" : "") + ", up to 7 minutes after the round you move it to starts.");
-    if (S.playerUrl) lines.push("Report your scores on the player page" + (t.entry === "Open" ? "" : " with your team code") + ": " + S.playerUrl + ". The organisers check every score and egg move before it counts.");
+    if (S.playerUrl) lines.push("Report your scores on the player page" + (t.entry === "Open" ? "" : " with your team code") + ": " + S.playerUrl + (t.checking === "Auto" ? ". Scores count as soon as they’re sent; tell the organisers if one’s wrong." : ". The organisers check every score and egg move before it counts."));
     var three = t.teams.filter(function (x) { return x.players.length === 3; })[0];
     if (three) lines.push(teamName(t, three.team) + " has three players who take turns: " + three.players.map(function (n, i) { return n + " sits out round " + (i + 1); }).slice(0, tRounds()).join(", ") + ".");
     lines.push("Ties on the leaderboard go to " + tieText(t) + ".");
@@ -2622,7 +2623,8 @@ details.tfold[open] > summary { padding-bottom: 4px; }
         (t.eggs && on ? '<p class="hint">Golden egg 🥚 on this round: ' + (scoring(t) === "Points" ? 'points' : scoring(t) === "Games" ? 'games' : 'game difference') + ' doubled.</p>' : '') + '</div>';
     };
     var reported = f.ra != null ? '<p class="warnline">Reported ' + f.ra + '–' + f.rb + (f.rby ? ' by ' + esc(f.rby) : '') + (f.rat ? ' at ' + esc(f.rat) : '') +
-      (f.ga != null ? '; the checked score below is what counts' : ': check it, then Save') + '.</p>' : '';
+      (f.ga != null ? (f.auto ? '; the score below, sent first by ' + esc(f.auto) + ', counts until you change it' : '; the checked score below is what counts') : ': check it, then Save') + '.</p>' :
+      f.auto ? '<p class="hint">Sent from the player page by ' + esc(f.auto) + ' and counted straight away. Change it here if it’s wrong.</p>' : '';
     var opts = '<option value="0"' + (!rs.court ? ' selected' : '') + '>No court yet</option>';
     for (var c = 1; c <= CFG.courts; c++) opts += '<option value="' + c + '"' + (rs.court === c ? ' selected' : '') + '>Court ' + c + '</option>';
     w.innerHTML = '<div class="scrim" data-act="close"><form class="sheet" id="resultform" role="dialog" aria-modal="true" aria-labelledby="r-title">' +
@@ -2656,8 +2658,8 @@ details.tfold[open] > summary { padding-bottom: 4px; }
   function openTSettings(isNew) {
     var t = isNew ? null : tour(), ds = upcomingSessionDates();
     if (isNew && !ds.length) { toast("No sessions in the next 10 weeks without a tournament."); return; }
-    S.tset = t ? { isNew: false, date: t.date, name: t.name, format: t.format, scoring: scoring(t), win: t.win, draw: t.draw, loss: t.loss, bye: t.bye, eggs: t.eggs ? 1 : 0, entry: t.entry, rules: t.rules || "", instructions: t.instructions || "", names: t.names || "Fun" }
-      : { isNew: true, date: ds.filter(function (d) { return parse(d).getDay() === 0; })[0] || ds[0], name: "Charity Doubles", format: "Fixed", scoring: "Points", win: 3, draw: 2, loss: 1, bye: 2, eggs: 1, entry: "Codes", rules: "", instructions: "", names: "Fun" };
+    S.tset = t ? { isNew: false, date: t.date, name: t.name, format: t.format, scoring: scoring(t), win: t.win, draw: t.draw, loss: t.loss, bye: t.bye, eggs: t.eggs ? 1 : 0, entry: t.entry, rules: t.rules || "", instructions: t.instructions || "", names: t.names || "Fun", checking: t.checking || "Admin" }
+      : { isNew: true, date: ds.filter(function (d) { return parse(d).getDay() === 0; })[0] || ds[0], name: "Charity Doubles", format: "Fixed", scoring: "Points", win: 3, draw: 2, loss: 1, bye: 2, eggs: 1, entry: "Codes", rules: "", instructions: "", names: "Fun", checking: "Admin" };
     setTimesFrom(S.tset);
     renderSheet();
   }
@@ -2718,12 +2720,15 @@ details.tfold[open] > summary { padding-bottom: 4px; }
       '<div class="field"><span class="flabel">Player page</span><div class="picker" role="radiogroup" aria-label="Player page">' +
       [['Codes', 'Team codes'], ['Open', 'Open entry']].map(function (x) { return '<label><input type="radio" name="ts-entry" value="' + x[0] + '"' + (st.entry === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join("") + '</div>' +
       '<p class="hint">' + (st.entry === "Open" ? 'Open: anyone with the link can report any score or move any egg.' : 'Team codes: a team’s code is needed to report its scores or move its egg.') +
-      ' Either way, admins check everything before it counts.</p></div>' +
+      '</p></div>' +
+      '<div class="field"><span class="flabel">Scores and egg moves from the player page</span><div class="picker" role="radiogroup" aria-label="Checking">' +
+      [['Admin', 'Admins check them'], ['Auto', 'Count straight away']].map(function (x) { return '<label><input type="radio" name="ts-checking" value="' + x[0] + '"' + (st.checking === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join("") + '</div>' +
+      '<p class="hint">' + (st.checking === "Auto" ? 'A score counts as soon as a team sends it, and an egg moves as soon as it’s asked. The team that sent a score can change it; if the other team sends a different one, it’s marked to check and the first counts until you decide. You can still change any result.' : 'Each score and egg move waits here until an admin checks it.') + '</p></div>' +
       '<div class="field"><label class="flabel" for="ts-rules">Rules</label>' +
       '<textarea class="sign-copy" id="ts-rules" maxlength="3000" placeholder="Leave blank for the usual rules, made from these settings">' + esc(st.rules) + '</textarea>' +
       '<p class="hint">One rule per line. Shown under Rules, copied with Copy rules, and on the player page.' + (t ? ' <button type="button" class="linklike" data-act="t-rules-usual">Start from the usual rules</button>' : '') + '</p></div>' +
       '<div class="field"><label class="flabel" for="ts-instr">Player page instructions</label>' +
-      '<textarea class="sign-copy" id="ts-instr" maxlength="3000" placeholder="' + esc(PLAYER_HELP) + '">' + esc(st.instructions) + '</textarea>' +
+      '<textarea class="sign-copy" id="ts-instr" maxlength="3000" placeholder="' + esc(st.checking === "Auto" ? PLAYER_HELP_AUTO : PLAYER_HELP) + '">' + esc(st.instructions) + '</textarea>' +
       '<p class="hint">How to use the player page, shown at the top of it. Leave blank for the usual instructions, which show in the box until you type.</p></div>' +
       '<div class="actions">' + (st.isNew ? '' : st.confirmDelete ? '<span class="confirm">Delete the tournament, its teams and results?</span><button type="button" class="btn danger" data-act="t-delete-yes">Delete</button><button type="button" class="btn" data-act="t-delete-no">Keep</button>'
         : '<button type="button" class="btn danger" data-act="t-delete">Delete</button>') +
@@ -2739,7 +2744,7 @@ details.tfold[open] > summary { padding-bottom: 4px; }
     S.tdate = st.date;
     var even = evenStarts(toMin(st.start), toMin(st.finish)), custom = st.rs.some(function (x, i) { return x !== even[i]; });
     write("saveTournament", { date: st.date, name: st.name, format: st.format, scoring: st.scoring, win: st.win, draw: st.draw, loss: st.loss, bye: st.bye, eggs: st.eggs, entry: st.entry, rules: st.rules, instructions: st.instructions,
-      start: st.start, finish: st.finish, roundStarts: custom ? st.rs : "", names: st.names },
+      start: st.start, finish: st.finish, roundStarts: custom ? st.rs : "", names: st.names, checking: st.checking },
       st.isNew ? st.name + " set up for " + short(parse(st.date)) : "Settings saved");
   }
   function renderCopySheet() {
@@ -2842,6 +2847,7 @@ details.tfold[open] > summary { padding-bottom: 4px; }
     if (S.tset) {
       if (tg.name === "ts-format") { readTSettings(); S.tset.format = tg.value; renderSheet(); }
       if (tg.name === "ts-entry") { readTSettings(); S.tset.entry = tg.value; renderSheet(); }
+      if (tg.name === "ts-checking") { readTSettings(); S.tset.checking = tg.value; renderSheet(); }
       if (tg.name === "ts-scoring") { readTSettings(); S.tset.scoring = tg.value; renderSheet(); }
       if (tg.name === "ts-names") { readTSettings(); S.tset.names = tg.value; renderSheet(); }
       if (tg.id === "ts-date") { readTSettings(); setTimesFrom(S.tset); renderSheet(); }

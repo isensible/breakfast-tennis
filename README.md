@@ -130,7 +130,7 @@ A bye scores once the rest of its round is finished.
 
 ### Player page (players enter their own scores)
 
-An optional second web app that players open on their phones: no sign-in, no access to any sheet. It shows the leaderboard and every round, highlights the player's own team and next match, and lets them **report a score** and **move their golden egg**. Both wait for an admin to check them; only checked scores and eggs count. It runs as you (the person who deploys it), so it works for everyone, and it can do nothing but those three things: the admin app's data, ratings and other tabs are out of its reach.
+An optional second web app that players open on their phones: no sign-in, no access to any sheet. It shows the leaderboard and every round, highlights the player's own team and next match, and lets them **report a score** and **move their golden egg**. Both wait for an admin to check them, unless the tournament counts them straight away (see **Counting straight away** below). It runs as you (the person who deploys it), so it works for everyone, and it can do nothing but those three things: the admin app's data, ratings and other tabs are out of its reach.
 
 **Golden eggs** (one per team, when **Golden eggs** is ticked in Settings): every team's egg starts on the last round. A team can move it to another round until **7 minutes after that round starts**, as long as the round it's on now hasn't reached that point either. A move shows to admins as "Asks for round 1" under the team, with **Accept** and **Turn down**. Admins can also put any team's egg on any round with the 🥚 selector under the team.
 
@@ -139,7 +139,13 @@ An optional second web app that players open on their phones: no sign-in, no acc
 **Entry** (tournament Settings → Player page):
 
 - **Team codes** (default): each team gets a 4-character code, shown under the team (no look-alike characters). **Copy codes** gives the list; send each team its own. A code is needed to report that team's scores or move its egg. Codes stay with a team when its players change.
-- **Open entry:** no codes; anyone with the link can report any score or move any egg. Admins still check everything.
+- **Open entry:** no codes; anyone with the link can report any score or move any egg.
+
+**Counting straight away** (tournament **Settings → Scores and egg moves from the player page: Count straight away**): no waiting for an admin.
+- A score counts as soon as a team sends it, and the leaderboard updates. The team that sent it can **Change** it. The other team sees **Not right?**: a different score from them shows as **Check** for an admin, and the first score counts until an admin decides. The same score again changes nothing.
+- An egg moves as soon as it's asked (the 7-minute rule still applies).
+- The result sheet says which team sent a score. Admins can still change any result; once an admin saves one, teams can't change it from the player page.
+- With open entry, anyone can send the first score; a different one after that waits for an admin.
 
 **Setup (about 10 minutes, once):**
 
@@ -247,6 +253,10 @@ To release:
    - The app tells anyone who opens it from an older Eggstension to update.
    - Eggstension's popup also shows "v… is available" once the new `manifest.json` is pushed to `extension/` in the GitHub repo (`isensible/breakfast-tennis`, branch `main`).
 3. Commit both to GitHub, so the repo matches what's deployed.
+
+### Upgrading to 1.12.0 (scores that count straight away)
+
+Copy in the new `Code.gs`, `Tournament.gs` and `Index.html` and deploy a new version; then copy the player project's `Player.gs` and `Index.html` and deploy it too. The Tournaments tab gets a **Checking** column the next time tournament settings are saved (blank means admins check).
 
 ### Upgrading to 1.11.0 (teams and draws made outside the app)
 
