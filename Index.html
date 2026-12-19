@@ -288,6 +288,20 @@ select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .pchip[aria-pressed="true"] small { color: var(--ball-ink); }
 .pchip.gone { border-style: dashed; border-color: var(--warn); color: var(--warn); }
 .round { display: grid; gap: 6px; }
+.typein { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.typein textarea { width: 100%; min-height: 9em; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); line-height: 1.45; }
+.typein ol { margin: 0; padding-left: 1.4em; font-size: .9rem; }
+.fxedit { display: grid; gap: 6px; }
+.fxrow { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.fxrow + .fxrow { border-top: 1px solid var(--line); padding-top: 6px; }
+@media (max-width: 560px) {
+  .fxrow { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "ct ct del" "a v b"; }
+  .fxrow [data-k="court"] { grid-area: ct; justify-self: start; width: auto; }
+  .fxrow [data-k="a"] { grid-area: a; } .fxrow .v { grid-area: v; } .fxrow [data-k="b"] { grid-area: b; }
+  .fxrow [data-act="t-fx-del"] { grid-area: del; justify-self: end; }
+}
+.fxrow select { min-width: 0; width: 100%; padding: 7px 6px; }
+.fxrow .v { color: var(--muted); font-size: .85rem; }
 .round + .round { border-top: 1px solid var(--line); padding-top: 12px; }
 .round-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .round-head h3 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.25rem; }
@@ -2129,6 +2143,152 @@ details.tfold[open] > summary { padding-bottom: 4px; }
     teamsFor(t).forEach(function (x) { x.players.forEach(function (n) { inTeam[n.toLowerCase()] = true; }); });
     return tField(t.date).filter(function (n) { return !inTeam[n.toLowerCase()]; });
   }
+  // ---------- teams typed in (a draw made outside the app) ----------
+  // One team a line: "Name: Ann, Bob", "Team 3: Ann & Bob", or just "Ann, Bob". Players are split on
+  // commas, &, /, + or "and"; aliases resolve to players. Applying makes a draft, saved with Save teams.
+  function teamsAsText(t) {
+    return teamsFor(t).map(function (x) { return (numbered(t) ? "Team " + x.team : x.name) + ": " + x.players.join(", "); }).join("\n");
+  }
+  function parseTypedTeams(t, text) {
+    var signed = {}; tSigned(t.date).forEach(function (n) { signed[n.toLowerCase()] = n; });
+    var old = teamsFor(t), errors = [], seen = {}, teams = [], unknown = [], out = [], nos = {};
+    String(text || "").split(/\r?\n/).forEach(function (line, li) {
+      var l = line.replace(/^\s*(?:\d{1,2}[.)]|[-•*–—])\s*/, "").trim();
+      if (!l) return;
+      var name = "", no = 0, colon = l.indexOf(":");
+      if (colon > 0) { name = l.slice(0, colon).trim(); l = l.slice(colon + 1); }
+      var m = name.match(/^team\s*(\d{1,2})$/i); if (m) { no = Number(m[1]); name = ""; }
+      var players = l.split(/\s*(?:,|&|\/|\+|\band\b)\s*/i).map(function (n) { return n.trim().replace(/\s+/g, " "); }).filter(Boolean).map(function (n) {
+        var r = resolveName(n), k = r.toLowerCase();
+        return signed[k] || r;
+      });
+      var where = "Line " + (li + 1) + ": ";
+      if (players.length < 2 || players.length > 3) { errors.push(where + (players.length < 2 ? "a team needs two players" : "at most three players")); return; }
+      players.forEach(function (n) {
+        var k = n.toLowerCase();
+        if (seen[k]) errors.push(n + " is in two teams"); seen[k] = true;
+        if (!signed[k] && unknown.indexOf(n) === -1) unknown.push(n);
+        if (signed[k] && sitsOut(t, n) && out.indexOf(n) === -1) out.push(n);
+      });
+      if (no && nos[no]) errors.push(where + "Team " + no + " twice");
+      if (no) nos[no] = true;
+      teams.push({ team: no, name: name, players: players });
+    });
+    if (teams.filter(function (x) { return x.players.length === 3; }).length > 1) errors.push("Only one team can have three players");
+    if (teams.length && teams.length < 2) errors.push("At least two teams");
+    // Keep the existing teams' numbers (and names) in order, so results already in stay with them.
+    var free = old.map(function (x) { return x.team; }).filter(function (n) { return n && !nos[n]; });
+    var used = {}; Object.keys(nos).forEach(function (n) { used[n] = true; });
+    var spare = shuffle(TEAM_NAMES).filter(function (n) { return !teams.some(function (x) { return x.name === n; }); });
+    teams.forEach(function (x) {
+      if (!x.team) { x.team = free.shift() || 0; }
+      if (!x.team) { var n = 1; while (used[n]) n++; x.team = n; }
+      used[x.team] = true;
+      if (!x.name) { var was = old.filter(function (o) { return o.team === x.team; })[0]; x.name = was ? was.name : spare.shift() || "Team " + x.team; }
+    });
+    return { teams: teams, errors: errors, unknown: unknown, out: out };
+  }
+  function renderTypeIn(t) {
+    var p = parseTypedTeams(t, S.ttype.text), ok = p.teams.length && !p.errors.length;
+    return '<div class="typein"><label class="flabel" for="t-typein">Type in teams</label>' +
+      '<p class="hint">One team a line, for example <b>Kippers: Ann, Bob</b>, <b>Team 3: Ann &amp; Bob</b>, or just <b>Ann, Bob</b>. Paste from WhatsApp if you like. Up to one team of three.</p>' +
+      '<textarea id="t-typein" spellcheck="false" autocomplete="off">' + esc(S.ttype.text) + '</textarea>' +
+      '<div id="t-typein-check">' + typeInCheck(t, p) + '</div>' +
+      '<div class="actions"><button type="button" class="btn" data-act="t-type-cancel">Cancel</button><button type="button" class="btn primary" data-act="t-type-apply"' + (ok ? '' : ' disabled') + '>Use these teams</button></div></div>';
+  }
+  function typeInCheck(t, p) {
+    if (!p.teams.length && !p.errors.length) return '<p class="hint">No teams yet.</p>';
+    var html = '<p class="sub">' + plural(p.teams.length, "team") + '</p>';
+    if (p.errors.length) html += '<p class="warnline">' + esc(p.errors.join(". ")) + '.</p>';
+    if (p.unknown.length) html += '<p class="hint">Not signed up, so they’ll be added to the session: ' + esc(p.unknown.join(", ")) + '.</p>';
+    if (p.out.length) html += '<p class="hint">Marked Out, so they’ll play: ' + esc(p.out.join(", ")) + '.</p>';
+    var inTeam = {}; p.teams.forEach(function (x) { x.players.forEach(function (n) { inTeam[n.toLowerCase()] = true; }); });
+    var left = tField(t.date).filter(function (n) { return !inTeam[n.toLowerCase()]; });
+    if (left.length) html += '<p class="hint">Signed up but not in a team (they’ll sit out): ' + esc(left.join(", ")) + '.</p>';
+    return html;
+  }
+  function applyTypedTeams(t) {
+    var p = parseTypedTeams(t, S.ttype.text);
+    if (!p.teams.length || p.errors.length) return;
+    var inTeam = {}; p.teams.forEach(function (x) { x.players.forEach(function (n) { inTeam[n.toLowerCase()] = true; }); });
+    // Newcomers join the session's sign-ups; anyone signed up and not in a team sits out.
+    if (p.unknown.length) { setDraft(t.date, "names", parseNames(signText(t.date, "names")).concat(p.unknown).join("\n")); saveSignupsNow(t.date); }
+    var sitOut = tSigned(t.date).concat(p.unknown).filter(function (n) { return !inTeam[n.toLowerCase()]; });
+    S.ttype = null; S.tsel = null; S.tconfirm = null;
+    S.tdraft = { date: t.date, teams: p.teams };
+    saveSize(t, { size: p.teams.length, sitOut: sitOut, trio: p.teams.some(function (x) { return x.players.length === 3; }) || trioOn(t) });
+    toast("Check the teams, then Save teams.", 6000);
+  }
+
+  // ---------- fixtures set by hand ----------
+  // A round's matches, edited row by row: court, team, team (or a bye). Only rounds without results.
+  function startFxEdit(t, r) {
+    var fx = roundFixtures(t, r), rows;
+    if (fx.length) rows = fx.slice().sort(function (x, y) { return (x.b ? 0 : 1) - (y.b ? 0 : 1) || (x.court || 99) - (y.court || 99); })
+      .map(function (f) { return { court: f.b ? f.court || 0 : 0, a: f.a, b: f.b || 0 }; });
+    else {
+      var cs = tCourts(t.date)[r - 1] || [], n = Math.ceil(t.teams.length / 2);
+      rows = Array.apply(null, Array(n)).map(function (_, i) { return { court: cs[i] || 0, a: 0, b: 0 }; });
+    }
+    S.tfx = { date: t.date, round: r, rows: rows };
+  }
+  function fxCheck(t) {
+    var e = S.tfx, r = e.round, errors = [], notes = [], seen = {}, courts = {};
+    e.rows.forEach(function (x, i) {
+      var where = "Row " + (i + 1) + ": ";
+      if (!x.a && !x.b) return;
+      if (!x.a) { errors.push(where + "pick the first team"); return; }
+      if (x.a === x.b) errors.push(where + "a team can’t play itself");
+      [x.a, x.b].filter(Boolean).forEach(function (n) { if (seen[n]) errors.push(teamName(t, n) + " is in two matches"); seen[n] = true; });
+      if (x.b && x.court) { if (courts[x.court]) errors.push("Court " + x.court + " is used twice"); courts[x.court] = true; }
+      if (x.b) {
+        var met = t.fixtures.filter(function (f) { return f.round !== r && f.b && ((f.a === x.a && f.b === x.b) || (f.a === x.b && f.b === x.a)); })[0];
+        if (met) notes.push(teamName(t, x.a) + " and " + teamName(t, x.b) + " also meet in round " + met.round);
+      }
+    });
+    var idle = t.teams.filter(function (x) { return !seen[x.team]; }).map(function (x) { return teamName(t, x.team); });
+    if (idle.length) notes.push("Not playing this round: " + idle.join(", "));
+    var noCourt = e.rows.filter(function (x) { return x.a && x.b && !x.court; }).length;
+    if (noCourt) notes.push(plural(noCourt, "match") + " without a court");
+    var booked = tCourts(t.date)[r - 1] || [];
+    var unbooked = Object.keys(courts).map(Number).filter(function (c) { return booked.indexOf(c) === -1; });
+    if (unbooked.length) notes.push("Not booked for this round: court " + unbooked.join(", "));
+    var games = e.rows.filter(function (x) { return x.a; });
+    if (!games.length) errors.push("Add at least one match");
+    return { errors: errors, notes: notes };
+  }
+  function renderFxEdit(t) {
+    var e = S.tfx, ck = fxCheck(t);
+    var teamOpts = function (v, bye) {
+      return (bye ? '<option value="0"' + (!v ? ' selected' : '') + '>Bye</option>' : '<option value="0"' + (!v ? ' selected' : '') + '>Pick a team</option>') +
+        t.teams.slice().sort(function (x, y) { return x.team - y.team; }).map(function (x) {
+          return '<option value="' + x.team + '"' + (v === x.team ? ' selected' : '') + '>' + esc(teamName(t, x.team)) + '</option>';
+        }).join("");
+    };
+    var courtOpts = function (v) {
+      var o = '<option value="0"' + (!v ? ' selected' : '') + '>No court</option>';
+      for (var c = 1; c <= CFG.courts; c++) o += '<option value="' + c + '"' + (v === c ? ' selected' : '') + '>Court ' + c + '</option>';
+      return o;
+    };
+    return '<div class="fxedit"><p class="hint">Set each match: court, then the two teams. Pick <b>Bye</b> for a team without a match.</p>' +
+      e.rows.map(function (x, i) {
+        return '<div class="fxrow"><select class="t-fx" data-i="' + i + '" data-k="court" aria-label="Row ' + (i + 1) + ' court"' + (x.b ? '' : ' disabled') + '>' + courtOpts(x.b ? x.court : 0) + '</select>' +
+          '<select class="t-fx" data-i="' + i + '" data-k="a" aria-label="Row ' + (i + 1) + ' first team">' + teamOpts(x.a) + '</select><span class="v">v</span>' +
+          '<select class="t-fx" data-i="' + i + '" data-k="b" aria-label="Row ' + (i + 1) + ' second team">' + teamOpts(x.b, true) + '</select>' +
+          '<button type="button" class="btn icon" data-act="t-fx-del" data-i="' + i + '" aria-label="Remove row ' + (i + 1) + '">×</button></div>';
+      }).join("") +
+      (ck.errors.length ? '<p class="warnline">' + esc(ck.errors.join(". ")) + '.</p>' : '') +
+      (ck.notes.length ? '<p class="hint">' + esc(ck.notes.join(". ")) + '.</p>' : '') +
+      '<div class="actions"><button type="button" class="btn" data-act="t-fx-add">Add a row</button><span class="spacer"></span>' +
+      '<button type="button" class="btn" data-act="t-fx-cancel">Cancel</button><button type="button" class="btn primary" data-act="t-fx-save"' + (ck.errors.length ? ' disabled' : '') + '>Save round ' + e.round + '</button></div></div>';
+  }
+  function saveFxEdit(t) {
+    var e = S.tfx; if (!e || fxCheck(t).errors.length) return;
+    var fixtures = e.rows.filter(function (x) { return x.a; }).map(function (x) { return { round: e.round, court: x.b ? x.court || 0 : 0, a: x.a, b: x.b || 0 }; });
+    S.tfx = null;
+    write("saveFixtures", { date: t.date, rounds: [e.round], fixtures: fixtures }, "Round " + e.round + " saved");
+  }
+
   // Tap one player, then another, to swap them (either may be someone not yet in a team).
   function tapPlayer(t, name) {
     startDraft(t);
@@ -2226,11 +2386,15 @@ details.tfold[open] > summary { padding-bottom: 4px; }
         ' (average ' + avg.toFixed(1) + ')' + (draft ? ' · <b>not saved</b>' : '') + '</p>';
     }
     html += '</div><div class="actions">';
-    if (draft) html += '<button type="button" class="btn" data-act="t-reshuffle"' + (block ? ' disabled' : '') + '>Reshuffle</button>' +
+    if (S.ttype && S.ttype.date === t.date) { /* typing in: its own buttons */ }
+    else if (draft) html += '<button type="button" class="btn" data-act="t-reshuffle"' + (block ? ' disabled' : '') + '>Reshuffle</button>' +
       '<button type="button" class="btn" data-act="t-discard">Discard</button><button type="button" class="btn primary" data-act="t-saveteams">Save teams</button>';
     else if (teams.length) html += '<button type="button" class="btn" data-act="t-copyteams">Copy teams</button>' +
       (t.entry !== "Open" ? '<button type="button" class="btn" data-act="t-copycodes">Copy codes</button>' : '') + '<button type="button" class="btn" data-act="t-edit-teams">Change</button>';
-    html += '</div></div>' + stepper;
+    if (!(S.ttype && S.ttype.date === t.date)) html += '<button type="button" class="btn" data-act="t-type">Type in teams</button>';
+    html += '</div></div>';
+    if (S.ttype && S.ttype.date === t.date) return html + renderTypeIn(t) + '</div>';
+    html += stepper;
     if (!teams.length) {
       html += '<p class="hint">Pairs everyone into teams of two: mixed where the numbers allow, strongest with weakest, so team strengths come out even.</p>' +
         (block && !fit ? '<p class="warnline">' + esc(block) + '</p>' : '') +
@@ -2300,10 +2464,12 @@ details.tfold[open] > summary { padding-bottom: 4px; }
     if (!t.teams.length || (S.tdraft && S.tdraft.date === t.date)) return html + '<p class="empty">' + (t.teams.length ? 'Save the teams first.' : 'Make the teams first.') + '</p></div>';
     var short_ = courts.map(function (c, i) { return c.length < need ? i + 1 : 0; }).filter(Boolean);
     if (short_.length) html += '<p class="warnline">' + (short_.length === 1 ? 'Round ' : 'Rounds ') + short_.join(", ") + ' need' + (short_.length === 1 ? 's' : '') + ' more courts booked (' + need + ' a round).</p>';
-    if (!t.fixtures.length) {
+    var fxe = S.tfx && S.tfx.date === t.date ? S.tfx : null;
+    if (!t.fixtures.length && !fxe) {
       return html + '<p class="hint">' + (t.format === "Swiss" ? 'Draws round 1. Each later round pairs teams by the leaderboard once the round before is finished.'
         : 'Draws all ' + tRounds() + ' rounds now: no rematches' + (t.teams.length % 2 ? ', and a different team has the bye each round' : '') + '.') +
-        ' Matches go on the courts booked for each period, lowest number first.</p><div><button type="button" class="btn primary" data-act="t-draw">Draw fixtures</button></div></div>';
+        ' Matches go on the courts booked for each period, lowest number first.</p><div class="actions"><button type="button" class="btn primary" data-act="t-draw">Draw fixtures</button>' +
+        '<button type="button" class="btn" data-act="t-fx-edit" data-r="1">Enter them yourself</button></div></div>';
     }
     var anyResult = t.fixtures.some(hasResult), stale = staleRounds(t);
     if (stale.length) html += '<p class="warnline">The teams have changed. ' + (stale.length === 1 ? 'Round ' : 'Rounds ') + stale.join(", ") + ' need' + (stale.length === 1 ? 's' : '') +
@@ -2313,12 +2479,15 @@ details.tfold[open] > summary { padding-bottom: 4px; }
       var inN = games.filter(hasResult).length, noCourt = games.filter(function (f) { return !f.court; }).length;
       html += '<div class="round"><div class="round-head"><h3>Round ' + r + '</h3><span class="time">' + hm(ps[r - 1].a) + '–' + hm(ps[r - 1].b) + '</span>' +
         (fx.length ? '<span class="prog">' + inN + ' of ' + games.length + ' in</span>' : '') + '<span class="spacer"></span>';
-      if (fx.length && !inN && (t.format === "Swiss" ? !roundFixtures(t, r + 1).length : r === 1 && !anyResult)) {
+      var editing = fxe && fxe.round === r;
+      if (!editing && fx.length && !inN && (t.format === "Swiss" ? !roundFixtures(t, r + 1).length : r === 1 && !anyResult)) {
         html += '<button type="button" class="linklike" data-act="t-redraw" data-r="' + r + '">Redraw</button>';
       }
+      if (!editing && !inN && !fxe) html += '<button type="button" class="linklike" data-act="t-fx-edit" data-r="' + r + '">' + (fx.length ? 'Edit' : 'Enter by hand') + '</button>';
       html += '</div>';
-      if (!fx.length) {
-        html += roundDone(t, r - 1) ? '<div><button type="button" class="btn primary" data-act="t-drawround" data-r="' + r + '">Draw round ' + r + '</button></div>'
+      if (editing) html += renderFxEdit(t);
+      else if (!fx.length) {
+        html += t.format !== "Swiss" || roundDone(t, r - 1) ? '<div><button type="button" class="btn primary" data-act="t-drawround" data-r="' + r + '">Draw round ' + r + '</button></div>'
           : '<p class="hint">Drawn from the leaderboard when round ' + (r - 1) + ' is finished.</p>';
       } else {
         html += fx.slice().sort(function (x, y) { return (x.b ? 0 : 1) - (y.b ? 0 : 1) || (x.court || 99) - (y.court || 99); }).map(function (f) { return matchRow(t, f); }).join("");
@@ -2644,6 +2813,14 @@ details.tfold[open] > summary { padding-bottom: 4px; }
       return;
     }
     if (a === "t-result") { openResult(act.dataset.id); return; }
+    if (a === "t-type") { S.ttype = { date: t.date, text: teamsAsText(t) }; S.tsel = null; renderTournament(); var ta = $("t-typein"); if (ta) ta.focus(); return; }
+    if (a === "t-type-cancel") { S.ttype = null; renderTournament(); return; }
+    if (a === "t-type-apply") { applyTypedTeams(t); return; }
+    if (a === "t-fx-edit") { startFxEdit(t, Number(act.dataset.r)); renderTournament(); return; }
+    if (a === "t-fx-cancel") { S.tfx = null; renderTournament(); return; }
+    if (a === "t-fx-add") { if (S.tfx) S.tfx.rows.push({ court: 0, a: 0, b: 0 }); renderTournament(); return; }
+    if (a === "t-fx-del") { if (S.tfx) S.tfx.rows.splice(Number(act.dataset.i), 1); renderTournament(); return; }
+    if (a === "t-fx-save") { saveFxEdit(t); return; }
   }
   function tChange(e) {
     var tg = e.target;
@@ -2652,7 +2829,16 @@ details.tfold[open] > summary { padding-bottom: 4px; }
       var et = tour(); if (et) write("setEgg", { date: et.date, team: Number(tg.dataset.team), round: Number(tg.value) }, teamName(et, Number(tg.dataset.team)) + "’s egg on round " + tg.value);
       return true;
     }
-    if (tg.name === "t-pick") { S.tdate = tg.value; S.tdraft = null; S.tsel = null; renderTournament(); return true; }
+    if (tg.name === "t-pick") { S.tdate = tg.value; S.tdraft = null; S.tsel = null; S.ttype = null; S.tfx = null; renderTournament(); return true; }
+    if (tg.classList && tg.classList.contains("t-fx") && S.tfx) {
+      var row = S.tfx.rows[Number(tg.dataset.i)]; row[tg.dataset.k] = Number(tg.value) || 0;
+      // A new match takes the next booked court that's free.
+      if (tg.dataset.k === "b" && row.b && !row.court) {
+        var ft = tour(), taken = {}; S.tfx.rows.forEach(function (x) { if (x.b && x.court) taken[x.court] = true; });
+        row.court = ((ft && tCourts(ft.date)[S.tfx.round - 1]) || []).filter(function (c) { return !taken[c]; })[0] || 0;
+      }
+      renderTournament(); return true;
+    }
     if (S.tset) {
       if (tg.name === "ts-format") { readTSettings(); S.tset.format = tg.value; renderSheet(); }
       if (tg.name === "ts-entry") { readTSettings(); S.tset.entry = tg.value; renderSheet(); }
@@ -2676,6 +2862,12 @@ details.tfold[open] > summary { padding-bottom: 4px; }
   function tInput(e) {
     var tg = e.target;
     if (S.result && (tg.id === "r-ga" || tg.id === "r-gb")) { S.result[tg.id.slice(2)] = tg.value.trim(); resultPreview(); return true; }
+    if (tg.id === "t-typein" && S.ttype) {
+      S.ttype.text = tg.value;
+      var tt = tour(), box = $("t-typein-check"), btn = document.querySelector('[data-act="t-type-apply"]');
+      if (tt && box) { var p = parseTypedTeams(tt, tg.value); box.innerHTML = typeInCheck(tt, p); if (btn) btn.disabled = !p.teams.length || !!p.errors.length; }
+      return true;
+    }
     if (tg.classList && tg.classList.contains("t-tname") && S.tdraft) { S.tdraft.teams[Number(tg.dataset.i)].name = tg.value; return true; }
     return false;
   }
