@@ -193,6 +193,9 @@ details.help[open] > summary::after { content: "Hide"; }
     out.push("Ties on the leaderboard go to " + tieText() + ".");
     return out;
   }
+  // Checking: Auto, scores and egg moves count as soon as they're sent.
+  function auto() { return !!(B && B.tournament && B.tournament.checking === "Auto"); }
+  var PLAYER_HELP_AUTO = "Pick your team (and enter your team code, if the organisers sent one). After each match, one of the two teams taps Enter score and sends the games each team won: it counts straight away. If it’s wrong, the team that sent it can change it; the other team can send the right score for the organisers to check. Move your golden egg to another round up to 7 minutes after that round starts.";
   var PLAYER_HELP = "Pick your team (and enter your team code, if the organisers sent one). After each match, one of the two teams taps Score and sends the games each team won. Move your golden egg to another round up to 7 minutes after that round starts. The organisers check every score and egg move before it counts.";
   function textHtml(text) { return text.split(/\n+/).map(function (l) { return l.replace(/^\s*[•*-]\s*/, ""); }).filter(Boolean).map(function (l) { return "<p>" + esc(l) + "</p>"; }).join(""); }
   // Cards that fold: tap the heading. Until you choose, the leaderboard and the round being played are open.
@@ -238,7 +241,7 @@ details.help[open] > summary::after { content: "Hide"; }
   // ---- Your team: pick it, then your match each round (court, time, opponent, score) and your golden egg.
   function renderTeam(t) {
     var mine = me.team ? team(me.team) : null, html = "";
-    html += '<details class="card help" data-k="help"' + (folds.help != null ? (folds.help ? " open" : "") : mine ? "" : " open") + '><summary><h2>How this page works</h2></summary><div class="text">' + textHtml(t.instructions || PLAYER_HELP) + "</div></details>";
+    html += '<details class="card help" data-k="help"' + (folds.help != null ? (folds.help ? " open" : "") : mine ? "" : " open") + '><summary><h2>How this page works</h2></summary><div class="text">' + textHtml(t.instructions || (auto() ? PLAYER_HELP_AUTO : PLAYER_HELP)) + "</div></details>";
     html += '<div class="card"><h2>Your team</h2><div class="row"><select id="pick" aria-label="Your team"><option value="0">Pick your team</option>' +
       B.teams.slice().sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); }).map(function (x) {
         return '<option value="' + x.team + '"' + (x.team === me.team ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.players.join(", ")) + "</option>";
@@ -269,7 +272,10 @@ details.help[open] > summary::after { content: "Hide"; }
         (mine.players.length === 3 ? '<p class="hint">You: ' + esc(names(mine.team, r)) + "</p>" : "");
       if (done(f)) {
         var a = us ? f.ga : f.gb, b = us ? f.gb : f.ga;
-        html += '<p class="result' + (a < b ? " lost" : "") + '">' + (a > b ? "Won " : a < b ? "Lost " : "Drew ") + a + "–" + b + "</p>";
+        var mineSent = t.entry !== "Codes" || f.byTeam === mine.team;
+        html += '<div class="row"><p class="result' + (a < b ? " lost" : "") + '">' + (a > b ? "Won " : a < b ? "Lost " : "Drew ") + a + "–" + b + "</p>" +
+          (auto() && f.auto && f.ra == null ? '<button type="button" class="btn" data-report="' + esc(f.id) + '">' + (mineSent ? "Change" : "Not right?") + "</button>" : "") + "</div>";
+        if (f.ra != null) { var da = us ? f.ra : f.rb, db = us ? f.rb : f.ra; html += '<p class="warn">A different score was also sent (' + (da > db ? da + "–" + db + " to you" : da < db ? db + "–" + da + " to them" : da + "–" + db + ", a draw") + "): the organisers will check which is right.</p>"; }
       } else if (f.ra != null) {
         var ra = us ? f.ra : f.rb, rb = us ? f.rb : f.ra;
         html += '<div class="row"><span class="warn">' + ra + "–" + rb + " sent: the organisers are checking it</span>" +
@@ -314,7 +320,7 @@ details.help[open] > summary::after { content: "Hide"; }
       });
       html += "</details>";
     }
-    return html + '<p class="hint">Scores count once the organisers have checked them. Send yours from <b>Your team</b>.</p>';
+    return html + '<p class="hint">' + (auto() ? "Scores count as soon as they’re sent." : "Scores count once the organisers have checked them.") + ' Send yours from <b>Your team</b>.</p>';
   }
 
   // ---- Leaderboard, to read.
@@ -327,7 +333,7 @@ details.help[open] > summary::after { content: "Hide"; }
         var gd = r.gf - r.ga;
         return '<tr' + (r.team === me.team ? ' class="me"' : "") + '><td class="l">' + (i + 1) + '</td><td class="l"><b>' + esc(tname(r.team)) + "</b><small>" + esc(team(r.team).players.join(", ")) + "</small></td><td>" + r.p +
           "</td>" + (scoring() === "Difference" ? "" : "<td>" + (gd > 0 ? "+" : "") + gd + "</td>") + '<td class="pts">' + (scoring() === "Difference" && r.pts > 0 ? "+" : "") + r.pts + "</td></tr>";
-      }).join("") + '</tbody></table><p class="hint">Scores count once the organisers have checked them. Ties go to ' + tieText() + '.</p></div>';
+      }).join("") + '</tbody></table><p class="hint">' + (auto() ? "Scores count as soon as they’re sent." : "Scores count once the organisers have checked them.") + ' Ties go to ' + tieText() + '.</p></div>';
   }
 
   function renderSheet() {
@@ -335,7 +341,7 @@ details.help[open] > summary::after { content: "Hide"; }
     var f = B.fixtures.filter(function (x) { return x.id === report.id; })[0]; if (!f) { report = null; return renderSheet(); }
     var row = function (no, k) { return '<div class="games"><div><b>' + esc(tname(no)) + '</b><p class="hint">' + esc(names(no, f.round)) + '</p></div><input type="number" id="r-' + k + '" min="0" max="30" inputmode="numeric" value="' + esc(report[k]) + '" aria-label="Games won by ' + esc(tname(no)) + '"></div>'; };
     w.innerHTML = '<div class="scrim" data-close="1"><form class="sheet" id="rform"><h2>Round ' + f.round + " score</h2>" + row(f.a, "ga") + row(f.b, "gb") +
-      '<p class="hint">Games won by each team. The organisers check it before it counts.</p><div class="row"><button type="button" class="btn" data-close="1">Cancel</button><button type="submit" class="btn primary">Send</button></div></form></div>';
+      '<p class="hint">Games won by each team. ' + (!auto() ? "The organisers check it before it counts." : !done(f) || (B.tournament.entry === "Codes" && f.byTeam === me.team) ? "It counts straight away." : "A different score from the one in goes to the organisers to check.") + '</p><div class="row"><button type="button" class="btn" data-close="1">Cancel</button><button type="submit" class="btn primary">Send</button></div></form></div>';
     w.hidden = false;
   }
 
@@ -366,19 +372,24 @@ details.help[open] > summary::after { content: "Hide"; }
     if (rp) {
       if (B.tournament.entry === "Codes" && !me.code) { toast("Enter your team code first."); return; }
       var f = B.fixtures.filter(function (x) { return x.id === rp.dataset.report; })[0];
-      report = { id: f.id, ga: f.ra != null ? f.ra : "", gb: f.rb != null ? f.rb : "" }; renderSheet(); $("r-ga").focus(); return;
+      report = { id: f.id, ga: f.ra != null ? f.ra : done(f) ? f.ga : "", gb: f.rb != null ? f.rb : done(f) ? f.gb : "" }; renderSheet(); $("r-ga").focus(); return;
     }
     var eg = e.target.closest("[data-egg]");
     if (eg && !eg.disabled) {
       if (B.tournament.entry === "Codes" && !me.code) { toast("Enter your team code first."); return; }
-      send("moveEgg", { team: me.team, code: me.code, round: Number(eg.dataset.egg) }, "Egg move sent: the organisers will check it");
+      send("moveEgg", { team: me.team, code: me.code, round: Number(eg.dataset.egg) }, auto() ? "Golden egg moved to round " + eg.dataset.egg : "Egg move sent: the organisers will check it");
     }
   });
   document.addEventListener("submit", function (e) {
     e.preventDefault();
     if (e.target.id !== "rform" || !report) return;
     var r = report; report = null; renderSheet();
-    send("reportScore", { id: r.id, team: me.team, code: me.code, ga: r.ga, gb: r.gb }, "Score sent: the organisers will check it");
+    var rf = B.fixtures.filter(function (x) { return x.id === r.id; })[0], msg = "Score sent: the organisers will check it";
+    if (auto() && rf) {
+      var own = !done(rf) || (B.tournament.entry === "Codes" && rf.byTeam === me.team);
+      msg = done(rf) && Number(r.ga) === rf.ga && Number(r.gb) === rf.gb ? "That’s the score in already" : own ? "Score in" : "Sent: it’s different from the score in, so the organisers will check it";
+    }
+    send("reportScore", { id: r.id, team: me.team, code: me.code, ga: r.ga, gb: r.gb }, msg);
   });
   load();
   setInterval(function () {

@@ -17,6 +17,8 @@
  *                        leaderboard once the one before is finished). Scoring is Points (Win/Draw/Loss/Bye
  *                        points), Games (games won) or Difference (game difference).
  *                        Golden eggs: 0 off, otherwise one per team, doubling its score for one round.
+ *                        Checking is Admin (admins check each score and egg move from the player page) or Auto
+ *                        (they count straight away; a different score sent later waits for an admin).
  *                        Rules and Player instructions: admins' own text for the player page (blank: the usual).
  *                        Entry is Codes or Open, for the player page (player/Player.gs), which also reads
  *                        Start, Finish, Rounds (copied from Settings) and Round starts for the round times.
@@ -43,7 +45,7 @@
 const TOURNAMENTS = 'Tournaments';
 const TOURNAMENTS_HEADER = ['Date', 'Name', 'Format', 'Win', 'Draw', 'Loss', 'Bye', 'Golden eggs', 'Updated', 'Updated by',
   'Teams', 'Sitting out', 'Team of 3', 'Entry', 'Start', 'Finish', 'Rounds', 'Scoring', 'Rules', 'Player instructions',
-  'Round starts', 'Team names'];
+  'Round starts', 'Team names', 'Checking'];
 const RATINGS = 'Tournament ratings';
 const RATINGS_HEADER = ['Name', 'Gender', 'Ability', 'Updated', 'Updated by'];
 const TEAMS = 'Tournament teams';
@@ -88,7 +90,7 @@ function readTournamentData0_(since) {
       return Object.assign(t, {
         teams: ts.map(x => ({ team: x.team, name: x.name, players: x.players, code: x.code, egg: egg[x.team], eggReq: x.eggReq, eggReqAt: x.eggReqAt })),
         fixtures: fixtures.filter(x => x.date === t.date).map(x => ({ id: x.id, round: x.round, court: x.court, a: x.a, b: x.b,
-          ga: x.ga, gb: x.gb, ea: !!t.eggs && egg[x.a] === x.round, eb: !!t.eggs && !!x.b && egg[x.b] === x.round,
+          ga: x.ga, gb: x.gb, auto: x.ga != null && / via player page$/.test(x.by) ? x.by.replace(/ via player page$/, '') : '', ea: !!t.eggs && egg[x.a] === x.round, eb: !!t.eggs && !!x.b && egg[x.b] === x.round,
           ra: x.ra, rb: x.rb, rby: x.rby, rat: x.rat })),
       });
     }),
@@ -167,6 +169,7 @@ function readTournaments_() {
     scoring: scoring_(r[17]), rules: cleanText_(r[18]), instructions: cleanText_(r[19]),
     start: time_(r[14]), finish: time_(r[15]), roundStarts: String(r[20] || '').split(/[,;\s]+/).map(time_).filter(Boolean),
     names: /^num/i.test(String(r[21] || '').trim()) ? 'Numbers' : 'Fun',
+    checking: /^auto/i.test(String(r[22] || '').trim()) ? 'Auto' : 'Admin',
     size: num_(r[10], 0), sitOut: String(r[11] || '').split(/\n/).map(cleanName_).filter(Boolean), row: i + 2,
   })).filter(t => t.date);
 }
@@ -199,7 +202,7 @@ function readFixtures_() {
     const g = v => { const t = String(v).trim(); return t === '' ? null : Number(t); };
     return { date: normDate_(r[0]), round: Number(r[1]), court: Number(r[2]) || 0, a: Number(r[3]), b: Number(r[4]) || 0,
       ga: g(r[5]), gb: g(r[6]), ea: isYes_(r[7]), eb: isYes_(r[8]), id: id, row: i + 2,
-      ra: g(r[12]), rb: g(r[13]), rby: String(r[14] || '').trim(), rat: String(r[15] || '') };
+      ra: g(r[12]), rb: g(r[13]), rby: String(r[14] || '').trim(), rat: String(r[15] || ''), by: String(r[10] || '').trim() };
   }).filter(f => f.date && f.round > 0 && f.a > 0);
 }
 
@@ -263,8 +266,9 @@ function saveTournament(t) {
       });
     }
     const names = t.names != null ? (/^num/i.test(t.names) ? 'Numbers' : 'Fun') : old ? old.names : 'Fun';
+    const checking = t.checking != null ? (/^auto/i.test(t.checking) ? 'Auto' : 'Admin') : old ? old.checking : 'Admin';
     values.push(size || '', sitOut.join('\n'), trio ? 'Yes' : 'No', entry, start, finish, config.periods, scoring, rules, instructions,
-      roundStarts.join(', '), names);
+      roundStarts.join(', '), names, checking);
     if (scoring === 'Points' && (values[3] < values[4] || values[4] < values[5])) throw new Error('A win must be worth at least a draw, and a draw at least a loss.');
     if (old && format !== old.format && readFixtures_().some(f => f.date === date)) {
       throw new Error('Clear the fixtures before changing the format.');

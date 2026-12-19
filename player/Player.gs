@@ -61,6 +61,7 @@ function pTournament_(date) {
     rules: String(r['Rules'] || ''), instructions: String(r['Player instructions'] || ''),
     roundStarts: String(r['Round starts'] || '').split(/[,;\s]+/).filter(x => /^\d{1,2}:\d{2}$/.test(x)),
     names: /^num/i.test(r['Team names'] || '') ? 'Numbers' : 'Fun',
+    checking: /^auto/i.test(r['Checking'] || '') ? 'Auto' : 'Admin',
   })).filter(t => t.date).sort((a, b) => a.date.localeCompare(b.date));
   if (date) return list.filter(t => t.date === date)[0] || null;
   const today = pToday_();
@@ -93,7 +94,13 @@ function pFixtures_(t) {
   return pTab_('Tournament fixtures').filter(r => pDate_(r['Date']) === t.date && Number(r['Round']) > 0).map(r => ({
     id: r['ID'], round: Number(r['Round']), court: Number(r['Court']) || 0, a: Number(r['Team A']), b: Number(r['Team B']) || 0,
     ga: g(r['Games A']), gb: g(r['Games B']), ra: g(r['Reported A']), rb: g(r['Reported B']), row: r.row,
+    by: String(r['Updated by'] || ''),
   }));
+}
+// A result that counted straight away (Checking: Auto) is marked "… via player page" in Updated by.
+const P_VIA = ' via player page';
+function pAuto_(f) { return f.ga != null && f.by.slice(-P_VIA.length) === P_VIA; }
+function pByTeam_(f) { const m = pAuto_(f) && f.by.match(/^Team (\d+) via/); return m ? Number(m[1]) : 0;
 }
 
 // ---------- API called from the page ----------
@@ -107,7 +114,7 @@ function getBoard() {
     now: Date.now(), graceMin: P_EGG_GRACE_MIN, tournament: t, periods: pPeriods_(t),
     deadlines: pPeriods_(t).map((_, i) => pEggDeadline_(t, i + 1)),
     teams: teams.map(x => ({ team: x.team, name: x.name, players: x.players, egg: x.egg, eggReq: x.eggReq })),
-    fixtures: pFixtures_(t).map(f => ({ id: f.id, round: f.round, court: f.court, a: f.a, b: f.b, ga: f.ga, gb: f.gb, ra: f.ra, rb: f.rb })),
+    fixtures: pFixtures_(t).map(f => ({ id: f.id, round: f.round, court: f.court, a: f.a, b: f.b, ga: f.ga, gb: f.gb, ra: f.ra, rb: f.rb, auto: pAuto_(f), byTeam: pByTeam_(f) })),
   };
 }
 
@@ -134,7 +141,11 @@ function pLock_(fn) {
   return getBoard();
 }
 
-/** Report a score. p = { id, team (who's reporting), code, ga, gb }. It waits for an admin to check it. */
+/**
+ * Report a score. p = { id, team (who's reporting), code, ga, gb }. It waits for an admin to check it, or with
+ * Checking: Auto counts straight away. Then the team that sent it can change it; a different score from anyone
+ * else waits for an admin, and the same score again changes nothing.
+ */
 function reportScore(p) {
   return pLock_(() => {
     const t = pTournament_(); if (!t) throw new Error('No tournament is on.');
@@ -143,11 +154,26 @@ function reportScore(p) {
     const no = Number(p.team);
     if (t.entry === 'Codes' && no !== f.a && no !== f.b) throw new Error('Only the two teams in a match can report its score.');
     if (t.entry === 'Codes') pCheck_(t, pTeams_(t).filter(x => x.team === no)[0], p.code);
-    if (f.ga != null) throw new Error('The organisers have already checked this score. Ask them if it’s wrong.');
+    if (f.ga != null && !(t.checking === 'Auto' && pAuto_(f))) throw new Error('The organisers have already checked this score. Ask them if it’s wrong.');
     const n = v => { const x = Number(v); if (String(v).trim() === '' || !(x >= 0 && x <= 30 && Math.floor(x) === x)) throw new Error('Enter the games won as whole numbers.'); return x; };
     const ga = n(p.ga), gb = n(p.gb);
     const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Tournament fixtures');
     const by = t.entry === 'Codes' ? 'Team ' + no : 'Player page';
+    const col = h => pCol_('Tournament fixtures', h);
+    const clearReport = () => ['Reported A', 'Reported B', 'Reported by', 'Reported at'].forEach(h => sh.getRange(f.row, col(h)).setValue(''));
+    if (t.checking === 'Auto') {
+      const same = f.ga === ga && f.gb === gb;
+      if (f.ga != null && same) return;
+      if (f.ga == null || (t.entry === 'Codes' && pByTeam_(f) === no)) {
+        sh.getRange(f.row, col('Games A')).setValue(ga);
+        sh.getRange(f.row, col('Games B')).setValue(gb);
+        sh.getRange(f.row, col('Updated')).setValue(new Date());
+        sh.getRange(f.row, col('Updated by')).setValue(by + P_VIA);
+        if (f.ra == null || (f.ra === ga && f.rb === gb)) clearReport();
+        return;
+      }
+      // Someone else says it was different: it waits for an admin, and the score in counts meanwhile.
+    }
     sh.getRange(f.row, pCol_('Tournament fixtures', 'Reported A')).setValue(ga);
     sh.getRange(f.row, pCol_('Tournament fixtures', 'Reported B')).setValue(gb);
     sh.getRange(f.row, pCol_('Tournament fixtures', 'Reported by')).setValue(by);
@@ -155,7 +181,7 @@ function reportScore(p) {
   });
 }
 
-/** Ask to move a team's golden egg to another round. p = { team, code, round }. An admin checks it. */
+/** Move a team's golden egg to another round. p = { team, code, round }. An admin checks it, unless Checking is Auto. */
 function moveEgg(p) {
   return pLock_(() => {
     const t = pTournament_(); if (!t) throw new Error('No tournament is on.');
@@ -168,6 +194,12 @@ function moveEgg(p) {
     if (r !== team.egg && now > pEggDeadline_(t, r)) throw new Error('Too late for round ' + r + ': eggs can be moved until ' + P_EGG_GRACE_MIN + ' minutes after a round starts.');
     if (current !== r && now > pEggDeadline_(t, current)) throw new Error('Your egg is already in play in round ' + current + '.');
     const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Tournament teams');
+    if (t.checking === 'Auto') {
+      sh.getRange(team.row, pCol_('Tournament teams', 'Egg round')).setValue(r === t.rounds ? '' : r);
+      sh.getRange(team.row, pCol_('Tournament teams', 'Egg request')).setValue('');
+      sh.getRange(team.row, pCol_('Tournament teams', 'Egg requested')).setValue('');
+      return;
+    }
     sh.getRange(team.row, pCol_('Tournament teams', 'Egg request')).setValue(r === team.egg ? '' : r);
     sh.getRange(team.row, pCol_('Tournament teams', 'Egg requested')).setValue(r === team.egg ? '' : Utilities.formatDate(new Date(), P_TZ, 'HH:mm'));
   });
